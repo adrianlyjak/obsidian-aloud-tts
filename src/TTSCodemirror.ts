@@ -1,5 +1,5 @@
 import { EditorState, Extension } from "@codemirror/state";
-import { EditorView, Panel, showPanel } from "@codemirror/view";
+import { EditorView, Panel, ViewPlugin, showPanel } from "@codemirror/view";
 import { editorEditorField, editorInfoField } from "obsidian";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
@@ -169,6 +169,17 @@ export function TTSCodeMirror(
     showPanel.compute([editorEditorField, editorInfoField], (state) =>
       isNestedEditor(state) ? null : createPanel,
     ),
+    ViewPlugin.define((view) => ({
+      destroy() {
+        // Also called when extensions are reconfigured. The editor is only
+        // gone if its DOM has been removed once destroying finishes.
+        queueMicrotask(() => {
+          if (!view.dom.isConnected) {
+            obsidian.onEditorClosed(view);
+          }
+        });
+      },
+    })),
     createLoadingSpinnerExtension(loadingWidgetFactory),
   ];
 }

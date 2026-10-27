@@ -22,6 +22,7 @@ export const createMockObsidianBridge = () => ({
   playDetached: vi.fn(),
   hasOtherTextInFocus: vi.fn(() => false),
   playClipboard: vi.fn(),
+  onEditorClosed: vi.fn(),
   onTextChanged: vi.fn(),
   openSettings: vi.fn(),
   destroy: vi.fn(),
