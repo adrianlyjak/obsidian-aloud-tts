@@ -1,34 +1,26 @@
 import { MarkdownView, Plugin, WorkspaceLeaf } from "obsidian";
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
-import { autorun, IReactionDisposer } from "mobx";
+import { autorun } from "mobx";
 import { AudioStore } from "open-tts";
-import { AudioSink } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ObsidianBridge } from "./ObsidianBridge";
 import { TTSActions, createTTSActions } from "open-tts";
-import { EditorActionIcon } from "@open-tts/ui";
 import { TTSControlMenuContent } from "./components/TTSControlMenu";
 
 const EDITOR_ACTION_ATTR = "data-aloud-action";
 
-type SinkWithElement = AudioSink & { audioElement?: HTMLAudioElement };
-
-interface ActionButtonState {
-  root: Root;
-  disposer: IReactionDisposer;
-}
-
 /**
- * Manages the editor action button.
+ * Manages the editor action button. It always shows Obsidian's own
+ * audio-lines icon: on phones with Obsidian's native interface (1.16+), the
+ * native header redraws the button from that icon's name.
  *
  * Behavior differs by platform:
- * - Desktop/tablets: Static icon, click always plays selection
- * - Mobile phones: Visualizer when playing, menu on click when active
+ * - Desktop/tablets: click always plays selection
+ * - Mobile phones: click plays when idle, shows the control menu when active
  */
 export class TTSEditorAction {
   private actions: TTSActions;
-  private leafStates = new Map<WorkspaceLeaf, ActionButtonState>();
   private menuRoot: Root | null = null;
   private menuContainer: HTMLElement | null = null;
 
@@ -37,7 +29,6 @@ export class TTSEditorAction {
     private player: AudioStore,
     private settings: TTSPluginSettingsStore,
     private bridge: ObsidianBridge,
-    private sink: AudioSink,
   ) {
     this.actions = createTTSActions(player, settings, bridge);
   }
@@ -57,13 +48,6 @@ export class TTSEditorAction {
         if (this.settings.settings.showEditorActionButton) {
           this.addToLeaf(leaf);
         }
-        this.pruneLeafStates();
-      }),
-    );
-
-    this.plugin.registerEvent(
-      this.plugin.app.workspace.on("layout-change", () => {
-        this.pruneLeafStates();
       }),
     );
 
@@ -90,19 +74,10 @@ export class TTSEditorAction {
    */
   destroy(): void {
     this.closeMenu();
-    for (const [, state] of this.leafStates) {
-      state.disposer();
-      state.root.unmount();
-    }
-    this.leafStates.clear();
   }
 
   private removeAllButtons(): void {
     this.closeMenu();
-    for (const [leaf, state] of this.leafStates) {
-      this.disposeLeafState(leaf, state);
-    }
-    // Remove any action buttons that aren't tracked in leafStates (desktop)
     document
       .querySelectorAll(`[${EDITOR_ACTION_ATTR}="1"]`)
       .forEach((el) => el.remove());
@@ -124,40 +99,6 @@ export class TTSEditorAction {
       this.handleClick(evt);
     });
     action.setAttr(EDITOR_ACTION_ATTR, "1");
-
-    // On mobile phones, mount React for reactive visualizer icon
-    // On desktop/tablets, keep the default static icon
-    if (this.isMobilePhone) {
-      const { root, disposer } = this.mountReactIcon(action);
-
-      // Store state for cleanup
-      if (leaf) {
-        this.leafStates.set(leaf, { root, disposer });
-      }
-    }
-  }
-
-  private mountReactIcon(actionButton: HTMLElement): {
-    root: Root;
-    disposer: IReactionDisposer;
-  } {
-    // Clear default icon content
-    actionButton.empty();
-
-    // Create React root
-    const root = createRoot(actionButton);
-
-    // Use MobX autorun to re-render on state changes
-    const disposer = autorun(() => {
-      root.render(
-        React.createElement(EditorActionIcon, {
-          player: this.player,
-          audioElement: (this.sink as SinkWithElement).audioElement,
-        }),
-      );
-    });
-
-    return { root, disposer };
   }
 
   private handleClick(evt: MouseEvent): void {
@@ -224,29 +165,6 @@ export class TTSEditorAction {
       this.menuContainer.remove();
       this.menuContainer = null;
     }
-  }
-
-  private pruneLeafStates(): void {
-    for (const [leaf, state] of this.leafStates) {
-      const view = leaf.view;
-      if (!(view instanceof MarkdownView)) {
-        this.disposeLeafState(leaf, state);
-        continue;
-      }
-      const isConnected = view.containerEl?.isConnected;
-      if (!isConnected) {
-        this.disposeLeafState(leaf, state);
-      }
-    }
-  }
-
-  private disposeLeafState(
-    leaf: WorkspaceLeaf,
-    state: ActionButtonState,
-  ): void {
-    state.disposer();
-    state.root.unmount();
-    this.leafStates.delete(leaf);
   }
 }
 

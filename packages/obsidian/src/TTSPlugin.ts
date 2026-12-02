@@ -126,7 +126,6 @@ export default class TTSPlugin extends Plugin {
       this.player,
       this.settings,
       this.bridge,
-      this.audio,
     );
     this.editorAction.register();
     this.detachedPlayerHost = new DetachedPlayerHost(
