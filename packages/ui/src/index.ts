@@ -2,7 +2,6 @@ export * from "./codemirror/TTSCodeMirrorCore";
 export * from "./codemirror/TTSLoadingExtension";
 export * from "./components/AudioVisualizer";
 export * from "./components/DownloadProgress";
-export * from "./components/EditorActionIcon";
 export * from "./components/IconButton";
 export * from "./components/PlayerView";
 export * from "./components/ToolbarOverflowMenu";
