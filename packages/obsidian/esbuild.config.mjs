@@ -37,6 +37,16 @@ const context = await esbuild.context({
   logLevel: "info",
   sourcemap: prod ? false : "inline",
   treeShaking: true,
+  // Identifiers stay unminified on purpose: Microsoft Defender takes several
+  // times longer to scan bundles with mangled names, which slows Obsidian's
+  // startup on Windows.
+  minifyWhitespace: prod,
+  minifySyntax: prod,
+  // esbuild only sets NODE_ENV to production by itself when every minify
+  // option is on; without this, React's development build gets bundled.
+  define: {
+    "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development"),
+  },
   outfile: "main.js",
 });
 
