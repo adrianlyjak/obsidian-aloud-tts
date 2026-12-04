@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Extension, type StateField } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { editorEditorField, editorInfoField } from "obsidian";
 import { TTSCodeMirror } from "./TTSCodemirror";
 import {
   createTestAudioStore,
@@ -15,6 +17,21 @@ vi.mock("react-dom/client", () => ({
     unmount: vi.fn(),
   })),
 }));
+
+// Obsidian attaches these state fields to every editor it creates
+vi.mock("obsidian", async (importOriginal) => {
+  const cm = await import("@codemirror/state");
+  const passthrough = <T>(): StateField<T | undefined> =>
+    cm.StateField.define<T | undefined>({
+      create: () => undefined,
+      update: (value) => value,
+    });
+  return {
+    ...(await importOriginal<object>()),
+    editorEditorField: passthrough(),
+    editorInfoField: passthrough(),
+  };
+});
 
 vi.mock("@open-tts/ui", () => ({
   PlayerView: () => null,
@@ -65,5 +82,50 @@ describe("TTSCodemirror", () => {
     // Just verify the state was created successfully
     expect(state).toBeDefined();
     expect(state.doc.toString()).toBe("Hello world");
+  });
+
+  describe("player panel", () => {
+    async function createExtension(): Promise<Extension> {
+      return TTSCodeMirror(
+        createTestAudioStore(),
+        await createTestSettingsStore(),
+        new FakeAudioSink(),
+        createMockObsidianBridge() as any,
+      );
+    }
+
+    /** Mounts an editor the way Obsidian does: editorEditorField holds the
+     * view itself, and editorInfoField holds the note whose editor is `owner`
+     * (the view itself for a note editor, the outer view for a table cell). */
+    function mountEditor(extension: Extension, owner?: EditorView): EditorView {
+      const view = new EditorView({ parent: document.body });
+      view.setState(
+        EditorState.create({
+          doc: "cell text",
+          extensions: [
+            extension,
+            editorEditorField.init(() => view),
+            editorInfoField.init(
+              () => ({ editor: { cm: owner ?? view } }) as never,
+            ),
+          ],
+        }),
+      );
+      return view;
+    }
+
+    it("is added to a note's editor", async () => {
+      const note = mountEditor(await createExtension());
+
+      expect(note.dom.querySelector(".tts-toolbar")).not.toBeNull();
+    });
+
+    it("is not added to a table cell's nested editor", async () => {
+      const extension = await createExtension();
+      const note = mountEditor(extension);
+      const cell = mountEditor(extension, note);
+
+      expect(cell.dom.querySelector(".cm-panels")).toBeNull();
+    });
   });
 });
