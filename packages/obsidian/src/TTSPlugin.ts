@@ -128,7 +128,6 @@ export default class TTSPlugin extends Plugin {
       this.player,
       this.settings,
       this.bridge,
-      this.audio,
     );
     this.editorAction.register();
     // media keys and the system media controls
