@@ -120,10 +120,10 @@ export class TTSEditorAction {
     }
 
     // If playing, show control menu
-    this.showMenu(evt);
+    this.openMenu();
   }
 
-  private showMenu(_evt: MouseEvent): void {
+  openMenu(): void {
     // Close any existing menu
     this.closeMenu();
 

@@ -529,3 +529,158 @@ details[open] .tts-error-details {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Mobile floating playback pill */
+
+.tts-mobile-pill-host {
+  position: fixed;
+  right: max(14px, var(--safe-area-inset-right, 0px));
+  bottom: calc(
+    var(--mobile-navbar-height, 48px) + var(--safe-area-inset-bottom, 0px) +
+      12px
+  );
+  z-index: var(--layer-status-bar, 15);
+  pointer-events: none;
+}
+
+.tts-mobile-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 4px 6px 4px 5px;
+  border-radius: 999px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.tts-mobile-pill.is-playing {
+  border-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
+}
+
+.tts-mobile-pill.has-error {
+  border-color: var(--background-modifier-error);
+}
+
+/* Scoped to outrank Obsidian's button:not(.clickable-icon) defaults */
+.tts-mobile-pill .tts-mobile-pill-toggle,
+.tts-mobile-pill .tts-mobile-pill-toggle:hover,
+.tts-mobile-pill .tts-mobile-pill-toggle:active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: none;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle,
+.tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.tts-mobile-pill .tts-mobile-pill-toggle .svg-icon {
+  --icon-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tts-mobile-pill .tts-mobile-pill-status,
+.tts-mobile-pill .tts-mobile-pill-status:hover,
+.tts-mobile-pill .tts-mobile-pill-status:active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-normal);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.tts-mobile-pill-visualizer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.5px;
+  height: 20px;
+}
+
+.tts-mobile-pill-visualizer .tts-audio-visualizer-bar {
+  background-color: var(--interactive-accent);
+  border-radius: 999px;
+  width: 2.5px;
+  min-height: 3px;
+  transition: height 0.04s linear;
+}
+
+.tts-mobile-pill-bars-paused {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+}
+
+.tts-mobile-pill-bar-static {
+  background-color: var(--text-faint);
+  border-radius: 999px;
+  width: 2.5px;
+  min-height: 3px;
+}
+
+.tts-mobile-pill-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--interactive-accent);
+}
+
+.tts-mobile-pill-error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-error);
+}
+
+.tts-mobile-pill .tts-mobile-pill-stop,
+.tts-mobile-pill .tts-mobile-pill-stop:hover,
+.tts-mobile-pill .tts-mobile-pill-stop:active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.tts-mobile-pill .tts-mobile-pill-stop .svg-icon {
+  --icon-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
