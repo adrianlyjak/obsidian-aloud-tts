@@ -11,7 +11,7 @@ Just add your API key from a supported provider. Choose from available voices.
 ### Supported TTS Models:
 
 *   **OpenAI:** (e.g., `tts-1`, `tts-1-hd`, `gpt-4o-mini`). OpenAI charges Audio at [$0.015 per 1,000 characters](https://openai.com/pricing).
-*   **Google Gemini:** (Gemini 2.5 series)
+*   **Google Gemini:** (Gemini 3.8 Flash-Lite and Flash)
 *   **Hume AI:** (Hume voices with customization)
 *   **ElevenLabs:** (Model selection, voice selection, stability/similarity options)
 *   **Fish Audio:** (S2 Pro/S1 models with custom voice model IDs)

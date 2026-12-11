@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   geminiTextToSpeech,
   validateApiKeyGemini,
   geminiCallTextToSpeech,
+  GEMINI_FLASH_LITE_TTS,
 } from "./gemini";
-import { DEFAULT_SETTINGS } from "../player/TTSPluginSettings";
+import {
+  DEFAULT_SETTINGS,
+  pluginSettingsStore,
+} from "../player/TTSPluginSettings";
 
 // Create mock functions for Google GenAI
 const mockList = vi.fn();
@@ -453,5 +457,121 @@ describe("Gemini Model", () => {
         geminiCallTextToSpeech("Test", options, DEFAULT_SETTINGS, {}),
       ).rejects.toThrow("Request failed 'INTERNAL'");
     });
+  });
+});
+
+describe("Gemini 3.8 text to speech", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const wav = "UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+
+  it.each([
+    ["gemini-2.5-flash-preview-tts", GEMINI_FLASH_LITE_TTS],
+    ["gemini-2.5-pro-preview-tts", "gemini-3.8-flash-tts"],
+    ["gemini-3.1-flash-tts-preview", GEMINI_FLASH_LITE_TTS],
+  ])(
+    "loads the replacement for %s without resetting voice or style",
+    async (oldModel, model) => {
+      const store = await pluginSettingsStore(
+        async () => ({
+          version: DEFAULT_SETTINGS.version,
+          gemini_ttsModel: oldModel,
+          gemini_ttsVoice: "Kore",
+          gemini_ttsInstructions: "Slow pace",
+        }),
+        vi.fn(),
+      );
+      expect(geminiTextToSpeech.convertToOptions(store.settings)).toMatchObject(
+        {
+          model,
+          voice: "Kore",
+          instructions: "Slow pace",
+        },
+      );
+      expect(store.settings.gemini_ttsModel).toBe(model);
+    },
+  );
+
+  it("sends only the transcript as text and returns WAV without a PCM wrapper", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        steps: [
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "ignored" }],
+          },
+          { type: "model_output", content: [{ type: "audio", data: wav }] },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      gemini_apiKey: "test-key",
+      gemini_ttsVoice: "Kore",
+      gemini_ttsInstructions: " Slow pace ",
+    };
+    const { signal } = new AbortController();
+    const result = await geminiTextToSpeech.call(
+      "Aloud reads this.",
+      geminiTextToSpeech.convertToOptions(settings),
+      settings,
+      { textBefore: "Do not read the previous paragraph." },
+      signal,
+    );
+
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+    );
+    expect(request).toMatchObject({
+      method: "POST",
+      headers: { "x-goog-api-key": "test-key" },
+      signal,
+    });
+    expect(JSON.parse(String(request?.body))).toEqual({
+      model: GEMINI_FLASH_LITE_TTS,
+      store: false,
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text: "Aloud reads this.",
+              annotations: [{ type: "speech_metadata", style: "Slow pace" }],
+            },
+          ],
+        },
+      ],
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      generation_config: { speech_config: [{ voice: "Kore" }] },
+    });
+    expect(result.format).toBe("wav");
+    expect(new Uint8Array(result.data)).toEqual(
+      Uint8Array.from(atob(wav), (char) => char.charCodeAt(0)),
+    );
+    expect(result.pcmMetadata).toBeUndefined();
+  });
+
+  it("keeps the HTTP status on provider errors", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        {
+          error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" },
+        },
+        { status: 429 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      geminiCallTextToSpeech(
+        "Hello",
+        { model: GEMINI_FLASH_LITE_TTS },
+        DEFAULT_SETTINGS,
+      ),
+    ).rejects.toMatchObject({ name: "TTSErrorInfo", httpErrorCode: 429 });
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.input[0].content[0]).toEqual({ type: "text", text: "Hello" });
   });
 });

@@ -2,6 +2,7 @@ import { action, observable } from "mobx";
 import { TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
+import { GEMINI_FLASH_LITE_TTS, migrateGeminiModel } from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
@@ -216,7 +217,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   autoScrollPlayerView: true,
   // gemini
   gemini_apiKey: "",
-  gemini_ttsModel: "gemini-2.5-flash-preview-tts",
+  gemini_ttsModel: GEMINI_FLASH_LITE_TTS,
   gemini_ttsVoice: "Zephyr",
   gemini_ttsInstructions: undefined,
   // hume
@@ -376,6 +377,7 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
   if (data.version < 2) {
     data = migrateToVersion2(data);
   }
+  data.gemini_ttsModel = migrateGeminiModel(data.gemini_ttsModel);
   return data;
 };
 

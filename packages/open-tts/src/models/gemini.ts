@@ -12,6 +12,21 @@ import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 
 export const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
 
+export const GEMINI_FLASH_LITE_TTS = "gemini-3.8-flash-lite-tts";
+const GEMINI_FLASH_TTS = "gemini-3.8-flash-tts";
+
+export function migrateGeminiModel(model: string): string {
+  switch (model) {
+    case "gemini-2.5-flash-preview-tts":
+    case "gemini-3.1-flash-tts-preview":
+      return GEMINI_FLASH_LITE_TTS;
+    case "gemini-2.5-pro-preview-tts":
+      return GEMINI_FLASH_TTS;
+    default:
+      return model;
+  }
+}
+
 export const geminiTextToSpeech: TTSModel = {
   call: geminiCallTextToSpeech,
   validateConnection: async (settings) => {
@@ -25,7 +40,7 @@ export const geminiTextToSpeech: TTSModel = {
       apiKey: settings.gemini_apiKey,
       voice: settings.gemini_ttsVoice,
       instructions: settings.gemini_ttsInstructions,
-      model: settings.gemini_ttsModel,
+      model: migrateGeminiModel(settings.gemini_ttsModel),
     };
   },
 };
@@ -141,6 +156,11 @@ export async function geminiCallTextToSpeech(
   context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
+  const model = migrateGeminiModel(options.model ?? GEMINI_FLASH_LITE_TTS);
+  if (model === GEMINI_FLASH_LITE_TTS || model === GEMINI_FLASH_TTS) {
+    return generateSpeechInteraction(text, model, options, signal);
+  }
+
   const ai = new GoogleGenAI({ apiKey: options.apiKey });
   let response: GenerateContentResponse;
   try {
@@ -148,7 +168,7 @@ export async function geminiCallTextToSpeech(
     // the SDK promise against the signal to free the caller on cancel. The
     // underlying HTTPS request may continue in the background.
     const generate = ai.models.generateContent({
-      model: options.model,
+      model,
       contents: formatMessages(options.instructions, context, text),
       config: {
         responseModalities: ["AUDIO"],
@@ -183,6 +203,73 @@ export async function geminiCallTextToSpeech(
       bitDepth: 16,
     },
   };
+}
+
+interface SpeechInteractionResponse {
+  steps?: {
+    type: string;
+    content?: { type: string; data?: string }[];
+  }[];
+}
+
+async function generateSpeechInteraction(
+  text: string,
+  model: string,
+  options: TTSModelOptions,
+  signal?: AbortSignal,
+): Promise<AudioData> {
+  // The pinned GenAI SDK predates the Interactions API. Use the documented
+  // REST schema without changing the SDK used by the legacy Gemini path.
+  const style = options.instructions?.trim();
+  const response = await fetch(`${GEMINI_API_URL}/v1beta/interactions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": options.apiKey ?? "",
+    },
+    signal,
+    body: JSON.stringify({
+      model,
+      store: false,
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text,
+              ...(style && {
+                annotations: [{ type: "speech_metadata", style }],
+              }),
+            },
+          ],
+        },
+      ],
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      generation_config: {
+        speech_config: [{ voice: options.voice || "Zephyr" }],
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const error = new Error(
+      `got status: ${response.status} . ${await response.text()}`,
+    );
+    error.name = "ClientError";
+    throw mapGenAIError(error);
+  }
+
+  const { steps }: SpeechInteractionResponse = await response.json();
+  const audio = steps
+    ?.filter((step) => step.type === "model_output")
+    .flatMap((step) => step.content ?? [])
+    .filter((part) => part.type === "audio" && part.data)
+    .pop();
+  if (!audio?.data) {
+    throw new Error("Gemini response missing generations");
+  }
+  return { data: base64ToArrayBuffer(audio.data), format: "wav" };
 }
 
 function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {

@@ -37,7 +37,7 @@ Each TTS provider has its own specific settings. You only need to configure the 
 ### Google Gemini
 
 -   **API Key**: Your API key for the [Gemini API](https://aistudio.google.com/app/apikey).
--   **Model**: The Gemini model to use.
+-   **Model**: Choose Gemini 3.8 Flash-Lite or Flash. Existing Gemini 2.5 Flash and Pro preview selections move to Flash-Lite and Flash, respectively.
 -   **Voice**: The voice to use for playback.
 
 ### Hume AI
