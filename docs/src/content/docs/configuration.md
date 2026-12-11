@@ -31,7 +31,7 @@ Each TTS provider has its own specific settings. You only need to configure the 
 ### OpenAI
 
 -   **API Key**: Your API key from [OpenAI](https://platform.openai.com/api-keys).
--   **Model**: The TTS model to use (e.g., `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`).
+-   **Model**: `gpt-realtime-2.1-mini` is the default for new installs. OpenAI retires `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts` on January 6, 2027. Aloud does not switch your saved model automatically. [Realtime pricing](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) differs from the legacy speech models.
 -   **Voice**: The voice to use for playback.
 
 ### Google Gemini

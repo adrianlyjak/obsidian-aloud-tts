@@ -1,14 +1,23 @@
 import type { TTSPluginSettings } from "../player/TTSPluginSettings";
+import {
+  callOpenAIRealtimeSpeech,
+  OPENAI_REALTIME_TTS_MODEL,
+} from "./openai-realtime";
 import type { AudioData, MediaFormat } from "./tts-model";
 import {
-  AudioTextContext,
-  ErrorMessage,
+  type AudioTextContext,
+  type ErrorMessage,
   REQUIRE_API_KEY,
   TTSErrorInfo,
   type TTSModel,
   type TTSModelOptions,
   validate200,
 } from "./tts-model";
+
+export {
+  OPENAI_REALTIME_TTS_MODEL,
+  OPENAI_REALTIME_VOICES,
+} from "./openai-realtime";
 
 export const OPENAI_API_URL = "https://api.openai.com";
 // OpenAI / Compatible API implementation
@@ -57,6 +66,10 @@ export async function openAICallTextToSpeech(
   context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
+  if (options.model === OPENAI_REALTIME_TTS_MODEL) {
+    return callOpenAIRealtimeSpeech(text, options, signal);
+  }
+
   const canInstruct = supportsInstructions(options.model);
   let instructions = options.instructions;
   if (canInstruct && context.textBefore) {
@@ -170,6 +183,7 @@ export interface OpenAIModel {
   label: string;
   value: string;
   supportsInstructions?: boolean;
+  deprecated?: boolean;
 }
 
 export function supportsInstructions(model: string): boolean {
@@ -181,10 +195,16 @@ export function supportsInstructions(model: string): boolean {
 
 export const DEFAULT_OPENAI_MODELS: OpenAIModel[] = [
   {
+    label: OPENAI_REALTIME_TTS_MODEL,
+    value: OPENAI_REALTIME_TTS_MODEL,
+    supportsInstructions: true,
+  },
+  {
     label: "gpt-4o-mini-tts",
     value: "gpt-4o-mini-tts",
     supportsInstructions: true,
+    deprecated: true,
   },
-  { label: "tts-1", value: "tts-1" },
-  { label: "tts-1-hd", value: "tts-1-hd" },
+  { label: "tts-1", value: "tts-1", deprecated: true },
+  { label: "tts-1-hd", value: "tts-1-hd", deprecated: true },
 ] as const;

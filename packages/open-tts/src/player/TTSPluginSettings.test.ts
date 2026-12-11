@@ -18,7 +18,22 @@ describe("pluginSettingsStore", () => {
     const store = await pluginSettingsStore(loadData, saveData);
 
     expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(store.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
   });
+
+  it.each([{}, { openai_ttsModel: "tts-1-hd" }])(
+    "preserves the existing OpenAI model on a saved installation with %j",
+    async (openai) => {
+      const store = await pluginSettingsStore(
+        async () => ({ version: 2, ...openai }),
+        async () => {},
+      );
+
+      expect(store.settings.openai_ttsModel).toBe(
+        openai.openai_ttsModel ?? "gpt-4o-mini-tts",
+      );
+    },
+  );
 
   it("should migrate data (no base url) from version 0 format", async () => {
     const baseData = {
@@ -83,6 +98,7 @@ describe("pluginSettingsStore", () => {
       ...DEFAULT_SETTINGS,
       modelProvider: "openaicompat",
       openaicompat_apiKey: baseData.OPENAI_API_KEY,
+      openai_ttsModel: "gpt-4o-mini-tts",
       openaicompat_apiBase: baseData.OPENAI_API_URL,
       openaicompat_ttsModel: baseData.model,
       openaicompat_ttsVoice: baseData.ttsVoice,

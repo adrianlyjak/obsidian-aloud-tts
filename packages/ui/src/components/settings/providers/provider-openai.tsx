@@ -3,7 +3,11 @@ import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
 import { OptionSelectSetting, TextareaSetting } from "../setting-components";
-import { DEFAULT_OPENAI_MODELS } from "open-tts";
+import {
+  DEFAULT_OPENAI_MODELS,
+  OPENAI_REALTIME_TTS_MODEL,
+  OPENAI_REALTIME_VOICES,
+} from "open-tts";
 
 export const OpenAISettings = observer(
   ({ store }: { store: TTSPluginSettingsStore }) => {
@@ -28,10 +32,18 @@ export const OpenAISettings = observer(
 const OpenAIModelComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
+  const isLegacy = DEFAULT_OPENAI_MODELS.some(
+    ({ value, deprecated }) =>
+      value === store.settings.openai_ttsModel && deprecated,
+  );
   return (
     <OptionSelectSetting
       name="Model"
-      description="The OpenAI TTS model to use."
+      description={
+        isLegacy
+          ? "OpenAI retires this model on January 6, 2027. Select gpt-realtime-2.1-mini to switch. Different rates apply."
+          : "This Realtime model uses different rates from the legacy speech models."
+      }
       store={store}
       provider="openai"
       fieldName="openai_ttsModel"
@@ -107,6 +119,12 @@ const OpenAIVoiceComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
   const voices = React.useMemo(() => {
+    if (store.settings.openai_ttsModel === OPENAI_REALTIME_TTS_MODEL) {
+      return OPENAI_REALTIME_VOICES.map((value) => ({
+        label: value.charAt(0).toUpperCase() + value.slice(1),
+        value,
+      }));
+    }
     return DEFAULT_OPENAI_VOICES.filter((v) =>
       v.models.includes(store.settings.openai_ttsModel),
     );
@@ -130,7 +148,7 @@ const OpenAIVoiceComponent: React.FC<{
       store={store}
       provider="openai"
       fieldName="openai_ttsVoice"
-      options={DEFAULT_OPENAI_VOICES}
+      options={voices}
     />
   );
 });
