@@ -3,6 +3,7 @@ import { TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
 import { OPENAI_API_URL } from "../models/openai";
+import { OPENAI_REALTIME_TTS_MODEL } from "../models/openai-realtime";
 import { REGISTRY } from "../models/registry";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
 
@@ -205,6 +206,8 @@ export const modelProviders = [
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 
+const LEGACY_OPENAI_TTS_MODEL = "gpt-4o-mini-tts";
+
 export const DEFAULT_SETTINGS: TTSPluginSettings = {
   modelProvider: "openai",
   chunkType: "sentence",
@@ -226,7 +229,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   hume_ttsInstructions: undefined,
   // openai
   openai_apiKey: "",
-  openai_ttsModel: "gpt-4o-mini-tts",
+  openai_ttsModel: OPENAI_REALTIME_TTS_MODEL,
   openai_ttsVoice: "shimmer",
   openai_ttsInstructions: undefined,
   // openaicompat
@@ -366,6 +369,8 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
   data = toParse
     ? {
         ...DEFAULT_SETTINGS,
+        // Do not switch a saved installation to different billing implicitly.
+        openai_ttsModel: LEGACY_OPENAI_TTS_MODEL,
         version: data.version || 0,
         ...data,
       }
@@ -394,7 +399,9 @@ function migrateToVersion1(data: any): any {
     openai_apiKey: !isCustom
       ? data.OPENAI_API_KEY
       : DEFAULT_SETTINGS.openai_apiKey,
-    openai_ttsModel: !isCustom ? data.model : DEFAULT_SETTINGS.openai_ttsModel,
+    openai_ttsModel: isCustom
+      ? data.openai_ttsModel
+      : (data.model ?? data.openai_ttsModel),
     openai_ttsVoice: !isCustom
       ? data.ttsVoice
       : DEFAULT_SETTINGS.openai_ttsVoice,
