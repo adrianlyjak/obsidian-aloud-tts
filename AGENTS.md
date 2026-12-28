@@ -5,6 +5,7 @@ General guidance:
 - Tests: run `pnpm run test` (vitest run). Tests use jsdom and extend `expect` with `@testing-library/jest-dom` via `test-setup.ts`. Prefer mocking only fetch/IO boundaries; keep tests small and typed. We want high coverage, fast tests, but balance with minimal tests and minimal mocking to make the tests easy to maintain.
 - Code style: always type function arguments and return values; avoid `any`. Prefer descriptive names and early returns. Keep comments minimal and purposeful.
 - UI/tests: use Testing Library patterns; avoid relying on implementation details. Clean DOM state is handled in `test-setup.ts`.
+- Pre-PR review: read [REVIEW.md](REVIEW.md) and run the repo `review` skill (`.agents/skills/review/SKILL.md`) against your branch diff before opening a PR.
 
 Detailed documentation index:
 - [overall-structure.md](architecture-docs/overall-structure.md) explains the high level design of the audio system, and its integration with Obsidian.
