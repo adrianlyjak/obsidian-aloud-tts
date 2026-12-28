@@ -3,7 +3,13 @@ import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
 import { OptionSelectSetting, TextareaSetting } from "../setting-components";
-import { DEFAULT_OPENAI_MODELS } from "open-tts";
+import {
+  DEFAULT_OPENAI_MODELS,
+  OPENAI_REALTIME_TTS_MODEL,
+  OPENAI_REALTIME_VOICES,
+  getVisibleModelOptions,
+  isModelRetired,
+} from "open-tts";
 
 export const OpenAISettings = observer(
   ({ store }: { store: TTSPluginSettingsStore }) => {
@@ -25,17 +31,47 @@ export const OpenAISettings = observer(
   },
 );
 
+const OPENAI_REALTIME_PRICING_URL =
+  "https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini";
+
 const OpenAIModelComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
+  const now = Date.now();
+  const selectedValue = store.settings.openai_ttsModel;
+  const selectedModel = DEFAULT_OPENAI_MODELS.find(
+    ({ value }) => value === selectedValue,
+  );
+  const isRetired = isModelRetired(selectedModel?.retiresOn, now);
+  const isRetiring = Boolean(selectedModel?.retiresOn) && !isRetired;
+  const options = getVisibleModelOptions(DEFAULT_OPENAI_MODELS, now);
+
+  let description: React.ReactNode = "The OpenAI TTS model to use.";
+  if (isRetiring) {
+    description = (
+      <>
+        This model is being retired by OpenAI. Switch to{" "}
+        {OPENAI_REALTIME_TTS_MODEL}, which uses{" "}
+        <a
+          href={OPENAI_REALTIME_PRICING_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          different pricing
+        </a>
+        .
+      </>
+    );
+  }
+
   return (
     <OptionSelectSetting
       name="Model"
-      description="The OpenAI TTS model to use."
+      description={description}
       store={store}
       provider="openai"
       fieldName="openai_ttsModel"
-      options={DEFAULT_OPENAI_MODELS}
+      options={options}
     />
   );
 });
@@ -107,6 +143,12 @@ const OpenAIVoiceComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
   const voices = React.useMemo(() => {
+    if (store.settings.openai_ttsModel === OPENAI_REALTIME_TTS_MODEL) {
+      return OPENAI_REALTIME_VOICES.map((value) => ({
+        label: value.charAt(0).toUpperCase() + value.slice(1),
+        value,
+      }));
+    }
     return DEFAULT_OPENAI_VOICES.filter((v) =>
       v.models.includes(store.settings.openai_ttsModel),
     );
@@ -130,7 +172,7 @@ const OpenAIVoiceComponent: React.FC<{
       store={store}
       provider="openai"
       fieldName="openai_ttsVoice"
-      options={DEFAULT_OPENAI_VOICES}
+      options={voices}
     />
   );
 });

@@ -433,6 +433,8 @@ export function TTSErrorInfoView(props: {
 function getMoreInfo(error: TTSErrorInfo): string {
   if (error.httpErrorCode === 401) {
     return "Please check your API key.";
+  } else if (error.ttsErrorCode() === "insufficient_quota") {
+    return "Your OpenAI account is out of credits. Check your OpenAI billing and usage limits.";
   } else if (error.ttsErrorCode() === "model_unavailable") {
     return error.ttsJsonMessage() ?? "";
   } else if (error.httpErrorCode === 429) {
