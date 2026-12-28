@@ -22,19 +22,39 @@ function makeDecodedAudio(
   };
 }
 
+function makeSpeechLikeSignal(
+  sampleRate: number,
+  amplitude: number,
+): Float32Array {
+  const samples = new Float32Array(sampleRate);
+  // Multi-formant voiced signal across F0 (180Hz), F1 (420/750Hz), F2 (1400/2200Hz), F3 (3100Hz)
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / sampleRate;
+    samples[i] =
+      amplitude *
+      (0.38 * Math.sin(2 * Math.PI * 180 * t) +
+        0.26 * Math.sin(2 * Math.PI * 420 * t) +
+        0.16 * Math.sin(2 * Math.PI * 750 * t) +
+        0.1 * Math.sin(2 * Math.PI * 1400 * t) +
+        0.06 * Math.sin(2 * Math.PI * 2200 * t) +
+        0.04 * Math.sin(2 * Math.PI * 3100 * t));
+  }
+  return samples;
+}
+
 describe("AudioVisualizer", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("keeps bars at resting scale for silence and out-of-bounds playback time", () => {
+  it("keeps bars at resting scale for silence, paused, and out-of-bounds playback", () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
     const cancelSpy = vi
       .spyOn(window, "cancelAnimationFrame")
       .mockImplementation(() => {});
 
-    const audio = { currentTime: -1 } as HTMLAudioElement;
-    const decoded = makeDecodedAudio(24000, new Float32Array(2400));
+    const audio = { currentTime: -1, paused: false } as HTMLAudioElement;
+    const decoded = makeDecodedAudio(48000, new Float32Array(4800));
 
     const { container, unmount } = render(
       <AudioVisualizer
@@ -44,9 +64,11 @@ describe("AudioVisualizer", () => {
       />,
     );
 
-    const bars = container.querySelectorAll(".tts-audio-visualizer-bar");
+    const bars = Array.from(
+      container.querySelectorAll(".tts-audio-visualizer-bar"),
+    );
     expect(bars).toHaveLength(6);
-    for (const bar of Array.from(bars)) {
+    for (const bar of bars) {
       expect(parseScaleY(bar)).toBeCloseTo(0.16, 2);
     }
 
@@ -57,7 +79,7 @@ describe("AudioVisualizer", () => {
     ).toHaveLength(0);
   });
 
-  it("raises bars smoothly in response to voiced audio with tapered outer edges", () => {
+  it("balances left and right bars across voiced formants and adapts to quiet voices", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -65,18 +87,11 @@ describe("AudioVisualizer", () => {
     });
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
-    const sampleRate = 24000;
-    const samples = new Float32Array(sampleRate);
-    // Multi-harmonic voiced speech-like signal across 250Hz, 700Hz, and 1400Hz
-    for (let i = 0; i < samples.length; i++) {
-      const t = i / sampleRate;
-      samples[i] =
-        0.35 * Math.sin(2 * Math.PI * 250 * t) +
-        0.35 * Math.sin(2 * Math.PI * 700 * t) +
-        0.3 * Math.sin(2 * Math.PI * 1400 * t);
-    }
+    const sampleRate = 48000;
+    // Deliberately quiet voice (-18dB below full scale) with realistic -6dB/oct formant rolloff
+    const samples = makeSpeechLikeSignal(sampleRate, 0.12);
 
-    const audio = { currentTime: 0.1 } as HTMLAudioElement;
+    const audio = { currentTime: 0.2, paused: false } as HTMLAudioElement;
     const decoded = makeDecodedAudio(sampleRate, samples);
 
     const { container } = render(
@@ -87,7 +102,6 @@ describe("AudioVisualizer", () => {
       />,
     );
 
-    // Advance several 16ms animation frames so attack smoothing settles
     let now = performance.now();
     for (let frame = 0; frame < 8; frame++) {
       now += 16;
@@ -98,7 +112,12 @@ describe("AudioVisualizer", () => {
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
 
-    expect(Math.max(...scales)).toBeGreaterThan(0.5);
-    expect(Math.max(scales[2], scales[3])).toBeGreaterThan(scales[5]);
+    const leftMean = (scales[0] + scales[1] + scales[2]) / 3;
+    const rightMean = (scales[3] + scales[4] + scales[5]) / 3;
+
+    // Expressive peak height even for a quiet voice, and balanced left vs right
+    expect(Math.max(...scales)).toBeGreaterThan(0.75);
+    expect(Math.min(...scales)).toBeGreaterThan(0.45);
+    expect(Math.abs(leftMean - rightMean)).toBeLessThan(0.15);
   });
 });

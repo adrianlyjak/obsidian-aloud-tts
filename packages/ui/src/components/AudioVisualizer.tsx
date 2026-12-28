@@ -3,29 +3,26 @@ import * as React from "react";
 import { DecodedAudioData } from "open-tts";
 
 const BAR_COUNT = 6;
-const FFT_SIZE = 512;
 const MIN_SCALE = 0.16;
-const NOISE_FLOOR = 0.015;
-const GLOBAL_REF_FLOOR = 0.08;
-const ATTACK_TAU_MS = 45;
-const RELEASE_TAU_MS = 140;
+const ATTACK_TAU_MS = 22;
+const RELEASE_TAU_MS = 105;
+const ENV_RANGE_DB = 28;
+const BAND_RANGE_DB = 25;
+const PRE_EMPHASIS_HZ = 340;
+const SILENCE_RMS_THRESHOLD = 3e-4;
 
-const HANN_WINDOW = new Float32Array(FFT_SIZE);
-for (let i = 0; i < FFT_SIZE; i++) {
-  HANN_WINDOW[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)));
-}
+// Six voice-formant bands (Hz) ordered center-out so core speech energy (F0/F1)
+// anchors the middle and left/right pairs share matched long-term energy.
+const BANDS_HZ: ReadonlyArray<readonly [number, number]> = [
+  [1800, 2700],
+  [540, 1000],
+  [100, 280],
+  [280, 540],
+  [1000, 1800],
+  [2700, 4000],
+];
 
-// Symmetric bell envelope tapering outer bars for a cohesive wave silhouette
-const BAR_ENVELOPE = Array.from({ length: BAR_COUNT }, (_, i) => {
-  const s = Math.sin(((i + 1) / (BAR_COUNT + 1)) * Math.PI);
-  return 0.42 + 0.58 * s;
-});
-
-// Gentle tilt compensation so mid/upper vocal formants balance with fundamentals
-const BAND_TILT = Array.from(
-  { length: BAR_COUNT },
-  (_, i) => 1 + (i / (BAR_COUNT - 1)) * 0.45,
-);
+const BAR_WEIGHT = [0.88, 0.96, 1.0, 1.0, 0.96, 0.88];
 
 export interface AudioVisualizerProps {
   audioElement: HTMLAudioElement;
@@ -35,6 +32,10 @@ export interface AudioVisualizerProps {
   className?: string;
 }
 
+function selectFftSize(sampleRate: number): number {
+  return sampleRate >= 36000 ? 1024 : 512;
+}
+
 export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
   audioElement,
   decodedAudio,
@@ -42,7 +43,11 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
   className = "tts-audio-visualizer",
 }) => {
   const ref = React.useRef<HTMLElement | null>(null);
-  const fft = React.useMemo(() => new FFT(FFT_SIZE), [decodedAudio]);
+  const fft = React.useMemo(
+    () => new FFT(selectFftSize(decodedAudio.sampleRate)),
+    [decodedAudio.sampleRate],
+  );
+
   React.useEffect(() => {
     if (ref.current && audioElement && decodedAudio) {
       const destroyer = attachVisualizationToDom(
@@ -56,36 +61,72 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
         destroyer.destroy();
       };
     }
-  }, [ref.current, audioElement, decodedAudio, timelineStartSeconds, fft]);
+  }, [audioElement, decodedAudio, timelineStartSeconds, fft]);
 
   return <div className={className} ref={(x) => (ref.current = x)}></div>;
 };
 
-function computeBandRanges(
+function computeBandBins(
   sampleRate: number,
   fftSize: number,
 ): Array<[number, number]> {
-  const halfSize = fftSize / 2;
-  const minBin = Math.max(1, Math.floor((120 * fftSize) / sampleRate));
-  const maxBin = Math.min(
-    halfSize - 1,
-    Math.max(minBin + BAR_COUNT, Math.floor((4200 * fftSize) / sampleRate)),
-  );
-  const ranges: Array<[number, number]> = [];
-  let prevEnd = minBin - 1;
-  for (let i = 0; i < BAR_COUNT; i++) {
+  const maxBin = fftSize / 2 - 1;
+  return BANDS_HZ.map(([loHz, hiHz]) => {
     const start = Math.max(
-      prevEnd + 1,
-      Math.floor(minBin * Math.pow(maxBin / minBin, i / BAR_COUNT)),
+      1,
+      Math.min(maxBin, Math.floor((loHz * fftSize) / sampleRate)),
     );
-    const nextStart = Math.floor(
-      minBin * Math.pow(maxBin / minBin, (i + 1) / BAR_COUNT),
+    const end = Math.max(
+      start,
+      Math.min(maxBin, Math.floor((hiHz * fftSize) / sampleRate)),
     );
-    const end = Math.min(maxBin, Math.max(start, nextStart - 1));
-    ranges.push([start, end]);
-    prevEnd = end;
+    return [start, end];
+  });
+}
+
+// Calibrate once against the decoded chunk so the visualizer fits any voice or
+// provider loudness immediately without AGC lag or single-peak squashing.
+function calibrateVoiceLevels(
+  channel: Float32Array,
+  sampleRate: number,
+  preAlpha: number,
+): { envCeilDb: number; bandCeilDb: number } {
+  const block = Math.max(2, Math.floor(sampleRate * 0.025));
+  if (channel.length <= block) {
+    return { envCeilDb: -18, bandCeilDb: -36 };
   }
-  return ranges;
+
+  const rawActive: number[] = [];
+  const preActive: number[] = [];
+  for (let start = 1; start + block <= channel.length; start += block) {
+    let rawSq = 0;
+    let preSq = 0;
+    let samples = 0;
+    for (let i = 0; i < block; i += 2) {
+      const x = channel[start + i];
+      const pre = x - preAlpha * channel[start + i - 1];
+      rawSq += x * x;
+      preSq += pre * pre;
+      samples++;
+    }
+    const rawRms = Math.sqrt(rawSq / samples);
+    if (rawRms > SILENCE_RMS_THRESHOLD) {
+      rawActive.push(20 * Math.log10(rawRms));
+      preActive.push(20 * Math.log10(Math.sqrt(preSq / samples) + 1e-7));
+    }
+  }
+
+  if (rawActive.length === 0) {
+    return { envCeilDb: -18, bandCeilDb: -36 };
+  }
+
+  rawActive.sort((a, b) => a - b);
+  preActive.sort((a, b) => a - b);
+  const idx = Math.floor(rawActive.length * 0.88);
+  return {
+    envCeilDb: Math.max(-36, rawActive[idx]),
+    bandCeilDb: Math.max(-44, preActive[idx]) - 10,
+  };
 }
 
 export function attachVisualizationToDom(
@@ -97,18 +138,28 @@ export function attachVisualizationToDom(
 ): {
   destroy: () => void;
 } {
-  const halfSize = fft.size / 2;
+  const fftSize = fft.size;
   const sampleRate = decodedAudio.sampleRate;
   const channel = decodedAudio.getChannelData(0);
-  const bandRanges = computeBandRanges(sampleRate, fft.size);
+  const preAlpha = Math.exp((-2 * Math.PI * PRE_EMPHASIS_HZ) / sampleRate);
+  const bandBins = computeBandBins(sampleRate, fftSize);
+  const { envCeilDb, bandCeilDb } = calibrateVoiceLevels(
+    channel,
+    sampleRate,
+    preAlpha,
+  );
+
+  const hann = new Float32Array(fftSize);
+  for (let i = 0; i < fftSize; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1)));
+  }
 
   // Pre-allocate working buffers once so animation frames never allocate
-  const windowed = new Float32Array(fft.size);
+  const windowed = new Float32Array(fftSize);
   const spectrum = fft.createComplexArray();
-  const magnitudes = new Float32Array(halfSize);
-  const rawBands = new Float32Array(BAR_COUNT);
-  const coupled = new Float32Array(BAR_COUNT);
+  const bandLevels = new Float32Array(BAR_COUNT);
   const smoothed = new Float32Array(BAR_COUNT).fill(MIN_SCALE);
+  const norm = 2 / fftSize;
 
   const bars = Array.from({ length: BAR_COUNT }, () => {
     const bar = document.createElement("div");
@@ -120,31 +171,42 @@ export function attachVisualizationToDom(
 
   let frameId: ReturnType<typeof requestAnimationFrame> | undefined;
   let lastFrameMs = performance.now();
-  let globalRef = GLOBAL_REF_FLOOR;
 
-  function sampleSpectrum(): boolean {
+  function sampleFrame(): number {
+    if (audioElement.paused) {
+      return 0;
+    }
     const position = Math.floor(
       (audioElement.currentTime - timelineStartSeconds) * sampleRate,
     );
     if (position < 0 || position >= channel.length) {
-      return false;
+      return 0;
     }
-    const available = Math.min(fft.size, channel.length - position);
+
+    const available = Math.min(fftSize, channel.length - position);
+    let rmsSq = 0;
     for (let i = 0; i < available; i++) {
-      windowed[i] = channel[position + i] * HANN_WINDOW[i];
+      const idx = position + i;
+      const x = channel[idx];
+      const prev = idx > 0 ? channel[idx - 1] : 0;
+      rmsSq += x * x;
+      windowed[i] = (x - preAlpha * prev) * hann[i];
     }
-    for (let i = available; i < fft.size; i++) {
+    for (let i = available; i < fftSize; i++) {
       windowed[i] = 0;
     }
 
-    fft.realTransform(spectrum, windowed);
-    const norm = 2 / fft.size;
-    for (let i = 0; i < halfSize; i++) {
-      const real = spectrum[i * 2];
-      const imag = spectrum[i * 2 + 1];
-      magnitudes[i] = Math.sqrt(real * real + imag * imag) * norm;
+    const envDb = 20 * Math.log10(Math.sqrt(rmsSq / fftSize) + 1e-7);
+    const env = Math.max(
+      0,
+      Math.min(1, (envDb - (envCeilDb - ENV_RANGE_DB)) / ENV_RANGE_DB),
+    );
+    if (env <= 0) {
+      return 0;
     }
-    return true;
+
+    fft.realTransform(spectrum, windowed);
+    return env;
   }
 
   function draw(now: number = performance.now()): void {
@@ -154,49 +216,42 @@ export function attachVisualizationToDom(
     lastFrameMs = now;
     const attackAlpha = 1 - Math.exp(-dt / ATTACK_TAU_MS);
     const releaseAlpha = 1 - Math.exp(-dt / RELEASE_TAU_MS);
-    const refDecay = Math.pow(0.996, dt / 16.67);
 
-    const hasSignal = sampleSpectrum();
-    let framePeak = 0;
-
-    if (hasSignal) {
-      for (let i = 0; i < BAR_COUNT; i++) {
-        const [startBin, endBin] = bandRanges[i];
-        let sumSq = 0;
-        const count = endBin - startBin + 1;
-        for (let bin = startBin; bin <= endBin; bin++) {
-          const m = magnitudes[bin];
-          sumSq += m * m;
+    const env = sampleFrame();
+    if (env > 0) {
+      const envGain = Math.pow(env, 0.58);
+      for (let b = 0; b < BAR_COUNT; b++) {
+        const [startBin, endBin] = bandBins[b];
+        let energy = 0;
+        for (let k = startBin; k <= endBin; k++) {
+          const real = spectrum[k * 2] * norm;
+          const imag = spectrum[k * 2 + 1] * norm;
+          energy += real * real + imag * imag;
         }
-        const rms = Math.sqrt(sumSq / count) * BAND_TILT[i];
-        const gated = Math.max(0, rms - NOISE_FLOOR);
-        rawBands[i] = gated;
-        if (gated > framePeak) {
-          framePeak = gated;
-        }
+        const db = 10 * Math.log10(energy + 1e-12);
+        const normBand = Math.max(
+          0,
+          Math.min(1, (db - (bandCeilDb - BAND_RANGE_DB)) / BAND_RANGE_DB),
+        );
+        bandLevels[b] = envGain * (0.2 + 0.88 * normBand);
       }
     } else {
-      rawBands.fill(0);
+      bandLevels.fill(0);
     }
 
-    globalRef = Math.max(globalRef * refDecay, framePeak, GLOBAL_REF_FLOOR);
-
-    // Light neighbor coupling so bars ripple organically as one voice wave
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const left = i > 0 ? rawBands[i - 1] : rawBands[i];
-      const right = i < BAR_COUNT - 1 ? rawBands[i + 1] : rawBands[i];
-      coupled[i] = 0.68 * rawBands[i] + 0.16 * left + 0.16 * right;
-    }
-
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const normalized = Math.min(1, coupled[i] / globalRef);
-      const shaped = Math.pow(normalized, 0.72) * BAR_ENVELOPE[i];
+    for (let b = 0; b < BAR_COUNT; b++) {
+      const left = b > 0 ? bandLevels[b - 1] : bandLevels[b];
+      const right = b < BAR_COUNT - 1 ? bandLevels[b + 1] : bandLevels[b];
+      const shaped = Math.min(
+        1,
+        (0.8 * bandLevels[b] + 0.1 * left + 0.1 * right) * BAR_WEIGHT[b],
+      );
       const target = MIN_SCALE + (1 - MIN_SCALE) * shaped;
-      const prev = smoothed[i];
-      const alpha = target > prev ? attackAlpha : releaseAlpha;
-      const next = prev + (target - prev) * alpha;
-      smoothed[i] = next;
-      bars[i].style.transform = `scaleY(${next.toFixed(3)})`;
+      const prev = smoothed[b];
+      const next =
+        prev + (target - prev) * (target > prev ? attackAlpha : releaseAlpha);
+      smoothed[b] = next;
+      bars[b].style.transform = `scaleY(${next.toFixed(3)})`;
     }
   }
 
