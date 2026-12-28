@@ -66,6 +66,7 @@ function geminiUnavailableError(
 }
 
 export const geminiTextToSpeech: TTSModel = {
+  secretFields: ["gemini_apiKey"],
   call: geminiCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.gemini_apiKey) {

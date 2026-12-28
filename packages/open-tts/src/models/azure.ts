@@ -10,6 +10,7 @@ import {
 } from "./tts-model";
 
 export const azureTextToSpeech: TTSModel = {
+  secretFields: ["azure_apiKey"],
   call: azureCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.azure_apiKey.trim()) {

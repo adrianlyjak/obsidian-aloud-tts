@@ -65,6 +65,7 @@ import { TTSPluginSettings } from "../player/TTSPluginSettings";
 import { ErrorMessage, REQUIRE_API_KEY, TTSErrorInfo, TTSModel, TTSModelOptions } from "./tts-model";
 
 export const fooTextToSpeech: TTSModel = {
+  secretFields: ["foo_apiKey"],
   call: fooCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.foo_apiKey) return REQUIRE_API_KEY;

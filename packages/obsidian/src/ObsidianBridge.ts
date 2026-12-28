@@ -14,7 +14,7 @@ import {
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IsPlaying } from "./components/ObsidianIsPlaying";
-import { AudioStore } from "open-tts";
+import { AudioStore, TTSErrorInfo } from "open-tts";
 import { hashString } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { TTSEditorBridge } from "@open-tts/ui";
@@ -171,6 +171,12 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
         new Notice("Audio export cancelled");
         return;
       }
+      if (
+        ex instanceof TTSErrorInfo &&
+        ex.ttsErrorCode() === "missing_secret"
+      ) {
+        return;
+      }
       console.error("Couldn't generate audio for document!", ex);
       new Notice("Failed to generate audio");
       return;
@@ -270,9 +276,15 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
         removeLoadingState(finalReplacement);
         new Notice(`Exported ${filename}`);
       } catch (ex) {
+        removeLoadingState("");
+        if (
+          ex instanceof TTSErrorInfo &&
+          ex.ttsErrorCode() === "missing_secret"
+        ) {
+          return;
+        }
         console.error("Couldn't export audio!", ex);
         new Notice("Failed to export audio");
-        removeLoadingState("");
       }
     };
 

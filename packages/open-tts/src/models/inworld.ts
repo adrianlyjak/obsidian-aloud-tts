@@ -14,6 +14,7 @@ import type { AudioData } from "./tts-model";
 const INWORLD_API_URL = "https://api.inworld.ai";
 
 export const inworldTextToSpeech: TTSModel = {
+  secretFields: ["inworld_apiKey"],
   call: inworldCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.inworld_apiKey) {

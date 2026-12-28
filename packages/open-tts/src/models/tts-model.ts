@@ -1,6 +1,7 @@
 import { MARKETING_NAME_LONG } from "../marketing";
 import type {
   ModelProvider,
+  ProviderModelConfigs,
   TTSPluginSettings,
 } from "../player/TTSPluginSettings";
 
@@ -35,8 +36,19 @@ export interface SettingsMigration {
   notice?: string;
 }
 
+export type SecretField = {
+  [K in keyof ProviderModelConfigs]-?: string extends ProviderModelConfigs[K]
+    ? ProviderModelConfigs[K] extends string
+      ? K
+      : never
+    : never;
+}[keyof ProviderModelConfigs];
+
 // Interface for batch text-to-speech requests
 export interface TTSModel {
+  /** Settings fields holding credentials for this provider (stored in a secret store when available) */
+  readonly secretFields?: readonly SecretField[];
+
   /**
    * Calls text to speech, returning audio data with its media format.
    * For now, providers should return format "mp3" to match the current player assumptions.

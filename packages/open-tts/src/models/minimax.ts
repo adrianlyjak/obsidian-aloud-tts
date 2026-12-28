@@ -98,6 +98,7 @@ export function parseMinimaxResponse(
 }
 
 export const minimaxTextToSpeech: TTSModel = {
+  secretFields: ["minimax_apiKey"],
   call: minimaxCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.minimax_apiKey) {

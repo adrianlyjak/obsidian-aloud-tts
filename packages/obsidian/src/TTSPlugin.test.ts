@@ -12,49 +12,53 @@ vi.mock("./components/TTSPluginSettingsTab", () => ({
   TTSSettingTab: vi.fn(),
 }));
 
-vi.mock("open-tts", () => ({
-  loadAudioStore: vi.fn(() => ({})),
-  createAudioSystem: vi.fn(() => ({
-    audioStore: {},
-    audioSink: {},
-    settings: { modelProvider: "openai" },
-  })),
-  ChunkLoader: vi.fn(),
-  pluginSettingsStore: vi.fn((_load, _save, opts) => {
-    opts?.onSettingsMigrated?.({
-      provider: "gemini",
-      from: "gemini-2.5-flash-preview-tts",
-      to: "gemini-3.8-flash-lite-tts",
-      notice:
-        "Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
-    });
-    return Promise.resolve({
-      settings: { modelProvider: "gemini" },
-      migrateSettings: vi.fn(() => Promise.resolve([])),
-    });
-  }),
-  MARKETING_NAME: "Aloud",
-  MARKETING_NAME_LONG: "Aloud: text to speech",
-  REGISTRY: {
-    openai: {
-      call: vi.fn(),
-      validateConnection: vi.fn(),
-      convertToOptions: vi.fn((settings: any) => ({
-        apiKey: settings.openai_apiKey,
-        model: settings.openai_ttsModel,
-      })),
+vi.mock("open-tts", async () => {
+  const actual = await vi.importActual<typeof import("open-tts")>("open-tts");
+  return {
+    ...actual,
+    loadAudioStore: vi.fn(() => ({})),
+    createAudioSystem: vi.fn(() => ({
+      audioStore: {},
+      audioSink: {},
+      settings: { modelProvider: "openai" },
+    })),
+    ChunkLoader: vi.fn(),
+    pluginSettingsStore: vi.fn((_load, _save, opts) => {
+      opts?.onSettingsMigrated?.({
+        provider: "gemini",
+        from: "gemini-2.5-flash-preview-tts",
+        to: "gemini-3.8-flash-lite-tts",
+        notice:
+          "Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
+      });
+      return Promise.resolve({
+        settings: { modelProvider: "gemini" },
+        migrateSettings: vi.fn(() => Promise.resolve([])),
+        refreshSecrets: vi.fn(() => false),
+        getMissingSecrets: vi.fn(() => []),
+      });
+    }),
+    REGISTRY: {
+      openai: {
+        call: vi.fn(),
+        validateConnection: vi.fn(),
+        convertToOptions: vi.fn((settings: any) => ({
+          apiKey: settings.openai_apiKey,
+          model: settings.openai_ttsModel,
+        })),
+      },
+      openaicompat: {
+        call: vi.fn(),
+        validateConnection: vi.fn(),
+        convertToOptions: vi.fn((settings: any) => ({
+          apiKey: settings.openaicompat_apiKey,
+          apiUri: settings.openaicompat_apiBase,
+          model: settings.openaicompat_ttsModel,
+        })),
+      },
     },
-    openaicompat: {
-      call: vi.fn(),
-      validateConnection: vi.fn(),
-      convertToOptions: vi.fn((settings: any) => ({
-        apiKey: settings.openaicompat_apiKey,
-        apiUri: settings.openaicompat_apiBase,
-        model: settings.openaicompat_ttsModel,
-      })),
-    },
-  },
-}));
+  };
+});
 
 vi.mock("open-tts/browser", () => ({
   WebAudioSink: {
@@ -255,10 +259,38 @@ describe("TTSPlugin", () => {
     const onBeforeConvert = vi.fn(() => {
       settings.openai_ttsModel = "gpt-realtime-2.1-mini";
     });
-    const proxy = ProxiedTTSModel(settings, onBeforeConvert);
+    const proxy = ProxiedTTSModel(settings, { onBeforeConvert });
     const options = proxy.convertToOptions(settings);
 
     expect(onBeforeConvert).toHaveBeenCalledWith("openai");
     expect(options.model).toBe("gpt-realtime-2.1-mini");
+  });
+
+  it("blocks synthesis with a non-retryable error without calling the provider when a secret is missing", async () => {
+    vi.clearAllMocks();
+    const settings: any = {
+      modelProvider: "openai",
+      openai_apiKey: "",
+      openai_ttsModel: "tts-1",
+    };
+    const onMissingSecret = vi.fn();
+    const proxy = ProxiedTTSModel(settings, {
+      getMissingSecret: () => ({
+        field: "openai_apiKey",
+        name: "aloud-openai-api-key",
+      }),
+      onMissingSecret,
+    });
+    const options = proxy.convertToOptions(settings);
+
+    await expect(proxy.call("Hello", options, settings)).rejects.toMatchObject({
+      isRetryable: false,
+      httpErrorCode: 400,
+    });
+    expect(onMissingSecret).toHaveBeenCalledWith({
+      field: "openai_apiKey",
+      name: "aloud-openai-api-key",
+    });
+    expect(REGISTRY.openai.call).not.toHaveBeenCalled();
   });
 });

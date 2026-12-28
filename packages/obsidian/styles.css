@@ -589,3 +589,13 @@ body .tts-mobile-playback-button.mod-raised.has-error {
 .tts-mobile-playback-button .tts-audio-visualizer {
   height: 20px;
 }
+
+.tts-secret-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.tts-secret-missing {
+  color: var(--text-warning);
+}

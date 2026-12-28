@@ -23,6 +23,53 @@ describe("pluginSettingsStore", () => {
     expect(store.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
   });
 
+  it("keeps keys in the keychain, never saves plaintext, and refreshes live keychain changes", async () => {
+    const secrets: Record<string, string> = {};
+    const keychain = {
+      getSecret: (id: string) => secrets[id] ?? null,
+      setSecret: (id: string, value: string) => {
+        secrets[id] = value;
+      },
+      listSecrets: () => Object.keys(secrets),
+    };
+    const saved: unknown[] = [];
+    const store = await pluginSettingsStore(
+      async () => ({
+        ...DEFAULT_SETTINGS,
+        version: 2,
+        openaicompat_apiKey: "sk-or-123",
+        secretNames: null,
+      }),
+      async (data) => {
+        saved.push(JSON.parse(JSON.stringify(data)));
+      },
+      { secrets: keychain },
+    );
+
+    expect(store.usesSecretStore).toBe(true);
+    expect(store.settings.openaicompat_apiKey).toEqual("sk-or-123");
+    expect(secrets).toEqual({ "aloud-openaicompat-api-key": "sk-or-123" });
+    expect(saved.length).toBeGreaterThan(0);
+
+    await store.updateSettings({ playbackSpeed: 1.5 });
+    for (const data of saved) {
+      expect(JSON.stringify(data)).not.toContain("sk-or-123");
+    }
+
+    // Selecting a missing secret records it; adding it later in keychain refreshes without restart
+    await store.setSecretName("openai", "openai_apiKey", "synced-openai");
+    expect(store.getMissingSecrets("openai")).toEqual([
+      { field: "openai_apiKey", name: "synced-openai" },
+    ]);
+    expect(store.settings.openai_apiKey).toEqual("");
+
+    secrets["synced-openai"] = "sk-added-later";
+    expect(store.refreshSecrets()).toBe(true);
+    expect(store.getMissingSecrets("openai")).toEqual([]);
+    expect(store.settings.openai_apiKey).toEqual("sk-added-later");
+    expect(store.refreshSecrets()).toBe(false);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
