@@ -46,7 +46,7 @@ describe("AudioVisualizer", () => {
 
     const bars = container.querySelectorAll(".tts-audio-visualizer-bar");
     expect(bars).toHaveLength(6);
-    for (const bar of bars) {
+    for (const bar of Array.from(bars)) {
       expect(parseScaleY(bar)).toBeCloseTo(0.16, 2);
     }
 
