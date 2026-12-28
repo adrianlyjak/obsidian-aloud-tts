@@ -5,7 +5,7 @@ import {
   TTSPluginSettings,
 } from "./TTSPluginSettings";
 import { GEMINI_RETIREMENT_DATE } from "../models/gemini";
-import { OPENAI_API_URL } from "../models/openai";
+import { OPENAI_API_URL, OPENAI_RETIREMENT_DATE } from "../models/openai";
 
 describe("pluginSettingsStore", () => {
   vi.mock("obsidian", () => ({
@@ -20,6 +20,7 @@ describe("pluginSettingsStore", () => {
 
     expect(store.settings).toEqual(DEFAULT_SETTINGS);
     expect(store.settings.gemini_ttsModel).toBe("gemini-3.8-flash-lite-tts");
+    expect(store.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
   });
 
   afterEach(() => {
@@ -173,6 +174,75 @@ describe("pluginSettingsStore", () => {
       notice:
         "Switched from retired gemini-2.5-pro-preview-tts to gemini-3.8-flash-lite-tts.",
     });
+  });
+
+  const openaiCutoff = Date.parse(`${OPENAI_RETIREMENT_DATE}T00:00:00Z`);
+
+  it("persists migrated OpenAI model once with pricing notice and leaves openaicompat untouched", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(openaiCutoff);
+    let persisted: unknown = {
+      version: 2,
+      modelProvider: "openai",
+      openai_apiKey: "sk-saved",
+      openai_ttsModel: "tts-1",
+      openaicompat_ttsModel: "tts-1",
+    };
+    const saveData = vi.fn(async (data: unknown) => {
+      persisted = { ...(data as Record<string, unknown>) };
+    });
+    const onSettingsMigrated = vi.fn();
+
+    const firstStore = await pluginSettingsStore(
+      async () => persisted,
+      saveData,
+      { onSettingsMigrated },
+    );
+
+    expect(firstStore.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
+    expect(firstStore.settings.openaicompat_ttsModel).toBe("tts-1");
+    expect(saveData).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledWith({
+      provider: "openai",
+      from: "tts-1",
+      to: "gpt-realtime-2.1-mini",
+      notice:
+        "Switched from retired tts-1 to gpt-realtime-2.1-mini (note: different pricing).",
+    });
+
+    const secondStore = await pluginSettingsStore(
+      async () => persisted,
+      saveData,
+      { onSettingsMigrated },
+    );
+    expect(secondStore.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
+    expect(saveData).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledTimes(1);
+  });
+
+  it("silently migrates retired OpenAI model when OpenAI is inactive with no key", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(openaiCutoff);
+    const saveData = vi.fn(async () => {});
+    const onSettingsMigrated = vi.fn();
+
+    const store = await pluginSettingsStore(
+      async () => ({
+        version: 2,
+        modelProvider: "openaicompat",
+        openai_apiKey: "",
+        openai_ttsModel: "gpt-4o-mini-tts",
+        openaicompat_ttsModel: "tts-1",
+      }),
+      saveData,
+      { onSettingsMigrated },
+    );
+
+    expect(store.settings.openai_ttsModel).toBe("gpt-realtime-2.1-mini");
+    expect(store.settings.openaicompat_ttsModel).toBe("tts-1");
+    expect(saveData).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).not.toHaveBeenCalled();
   });
 
   it("should migrate data (no base url) from version 0 format", async () => {
