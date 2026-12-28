@@ -192,7 +192,7 @@ const EditPlaybackSpeedButton: React.FC<{
   settings: TTSPluginSettingsStore;
 }> = observer(({ settings }) => {
   const [isOpen, setIsOpen] = React.useState(false);
-  const popoverRef = React.useRef<HTMLDivElement | null>(null);
+  const popoverRef = React.useRef<HTMLSpanElement | null>(null);
 
   // close the popover after 15 seconds of inactivity
   React.useEffect(() => {
@@ -226,48 +226,30 @@ const EditPlaybackSpeedButton: React.FC<{
   }, [isOpen]);
 
   return (
-    <>
-      <div
-        className={"clickable-icon tts-toolbar-button"}
-        style={{
-          fontSize: "var(--font-ui-smaller)",
-          minWidth: "3rem",
-          backgroundColor: isOpen ? "var(--background-secondary)" : undefined,
-        }}
+    <span className="tts-speed-control" ref={popoverRef}>
+      <button
+        type="button"
+        className={`clickable-icon tts-toolbar-button tts-speed-button${isOpen ? " is-active" : ""}`}
+        aria-label="Playback speed"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
       >
         {settings.settings.playbackSpeed}x
-      </div>
-      <div className="popover-container" style={{ position: "relative" }}>
-        {isOpen && (
-          <div
-            className="popover"
-            style={{
-              top: "-1.5rem",
-              right: "3rem",
-              minHeight: "2rem",
-              padding: "0.25rem",
-              margin: "0.5rem",
-              backgroundColor: "var(--background-primary)",
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-            ref={popoverRef}
-          >
-            {/* <div style={{ margin: "0.5rem" }}> */}
-            <input
-              type="range"
-              min="0.5"
-              max="2.5"
-              step="0.05"
-              value={settings.settings.playbackSpeed}
-              onChange={(e) => settings.setSpeed(parseFloat(e.target.value))}
-            />
-            {/* </div> */}
-          </div>
-        )}
-      </div>
-    </>
+      </button>
+      {isOpen && (
+        <div className="tts-speed-popover">
+          <input
+            type="range"
+            aria-label="Playback speed"
+            min="0.5"
+            max="2.5"
+            step="0.05"
+            value={settings.settings.playbackSpeed}
+            onChange={(e) => settings.setSpeed(parseFloat(e.target.value))}
+          />
+        </div>
+      )}
+    </span>
   );
 });
 
