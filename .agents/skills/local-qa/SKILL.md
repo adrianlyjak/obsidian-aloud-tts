@@ -90,6 +90,19 @@ For Obsidian QA:
 - Launch Obsidian against `test-plugin` and use desktop automation for real UI interaction.
 - Capture screenshots/videos of the actual Obsidian UI, plus logs or plugin console output if available.
 
+On headless Linux (Xvfb + CDP + video):
+- Copy `test-plugin` to a temporary vault directory when testing risky settings/keychain migrations so the stable `test-plugin` vault stays clean (keep mode `600` on any copied `data.json`, and never print secrets).
+- Pre-seed `obsidian.json` in an isolated `--user-data-dir` pointing at the vault, and launch Obsidian in its own session group so teardown never kills unrelated processes:
+  ```sh
+  setsid xvfb-run -a -s "-screen 0 1280x900x24" \
+    obsidian --user-data-dir="$PROFILE" --remote-debugging-port=9222 \
+    --no-sandbox --disable-gpu-sandbox --mute-audio >/tmp/obsidian-qa.log 2>&1 &
+  OBS_PGID=$!
+  ```
+- Connect Playwright over CDP (`chromium.connectOverCDP("http://127.0.0.1:9222")`), click through the first-open vault trust button if shown, and drive real commands, views, and settings interactively.
+- For phone UI rows, call `window.app.emulateMobile(true)` and CDP `Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true })`, resetting `app.emulateMobile(false)` before exit.
+- Record video with `ffmpeg` (`-f x11grab` against Xvfb's display, or frame capture stitched to H.264 `yuv420p` MP4) and tear down with `kill -TERM -- "-$OBS_PGID"` (never `pkill -f`).
+
 For both:
 - Run web first when it gives fast coverage of shared UI/audio behavior.
 - Run Obsidian second for integration points web cannot prove: Obsidian commands, menus, editor/PDF selection, vault storage, plugin settings, mobile/desktop affordances, and app chrome constraints.
