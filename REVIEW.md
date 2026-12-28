@@ -1,6 +1,6 @@
 # Review Guidelines
 
-Aloud is an open-source Obsidian text-to-speech plugin that handles user API keys and runs across desktop, mobile, and web. Reviews should keep changes small, secure, fluid to use, and faithful to the repo's architecture.
+Aloud is an open-source Obsidian text-to-speech plugin that handles user API keys and runs across desktop, mobile, and web. Reviews should keep changes small, secure, compatible across versions and devices, fluid to use, and faithful to the repo's architecture.
 
 ## Product and UX
 
@@ -17,16 +17,35 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 - **Prevent unsafe DOM injection.** Do not render unsanitized HTML from note text, PDF text, or API error responses.
 - **Protect stored settings and bundle size.** Follow Obsidian's `SecretStorage` and settings persistence patterns without silently overwriting or leaking stored keys. Avoid heavy vendor SDKs when `fetch` or WebCrypto suffices, and watch `packages/obsidian/main.js` size.
 
-## Architecture and Lifecycle
+## Integration Boundaries
+
+- **Providers own provider policy.** Keep model lists, defaults, secret field definitions, validation, retirement and migration logic, request construction, error interpretation, and provider-specific notice text in the provider implementation. Core settings, cache, loader, player, plugin orchestration, and shared UI operate through `TTSModel` and `REGISTRY`.
+- **Extend the existing abstraction instead of branching in core.** Registration and UI wiring legitimately name providers (such as `modelProviders`, `DEFAULT_SETTINGS`, `REGISTRY`, and the provider switch in `TTSSettingsTabComponent`, as documented in `architecture-docs/adding-a-provider.md`). Concrete provider imports, provider ID checks, and provider lookup tables in shared core behavior are blockers on first occurrence. If a second provider needed the same capability tomorrow, no shared behavior functions should need edits. Adding an optional method or field to `TTSModel` for one provider is valid polymorphism, not speculative generality.
+- **One owner and separate phases.** Parse stored settings at the persistence boundary, resolve effective provider options and credentials before cache lookup and synthesis so cache identity and requests match, and keep migration or secret checks out of cache lookups, rendering, and individual UI buttons. Every trigger site for a cross-cutting behavior needs a distinct reason. Two trigger sites need justification, and three or more is a structural blocker.
+
+## Architecture, Compatibility, and Lifecycle
 
 - **Package boundaries.** Keep `packages/open-tts` platform-agnostic with no `obsidian` imports. Put shared React UI in `packages/ui`, Obsidian/CodeMirror/PDF/mobile integration in `packages/obsidian`, and browser harness code in `packages/web`.
+- **Upgrade and multi-device compatibility.** Trace what released versions wrote to `data.json`, how existing installs upgrade without losing keys or settings, and what happens when `data.json` syncs across devices running different Obsidian versions, plugin versions, or operating systems. Keep compatibility normalization at the persistence boundary so downstream callers work with one clean representation.
+- **Host and runtime version compatibility.** Feature-detect Obsidian APIs added after `manifest.json`'s `minAppVersion` at runtime and fall back cleanly on older Obsidian versions and `@open-tts/web`. Guard optional host or OS capabilities (such as keychains, clipboard, or WebKit audio APIs) so a locked or unavailable service degrades cleanly instead of crashing plugin load.
 - **Reactivity and cleanup.** Drive UI and editor updates with MobX observables and reactions instead of `setInterval` or `setTimeout` polling loops. Dispose reactions, DOM listeners, WebSockets, object URLs, and CodeMirror extensions on unload.
-- **Audio pipeline invariants.** Preserve `ChunkPlayer` epoch timeline mapping, `AudioSink` buffer eviction, and `TTSErrorInfo` error handling. Surface actionable errors and do not mark permanent auth or billing errors (such as `401` or `insufficient_quota`) as retryable.
-- **Platform parity.** When changing UI, menus, audio, or transport, check desktop, mobile/iOS (native phone chrome, bottom sheets, WebKit audio and WebSocket quirks), Live Preview (including nested editors like table cells), Reading View, PDF views, and `@open-tts/web`.
+- **Audio pipeline invariants.** Preserve `ChunkPlayer` epoch timeline mapping, `AudioSink` buffer eviction, and `TTSErrorInfo` error handling. Prevent stale async work from updating playback after cancellation or track changes, surface actionable errors, and do not mark permanent auth or billing errors (such as `401` or `insufficient_quota`) as retryable.
+- **Platform parity.** Identify which platforms and views share the changed path across desktop, mobile/iOS (native phone chrome, bottom sheets, WebKit audio and WebSocket quirks), Live Preview (including nested editors like table cells), Reading View, PDF views, and `@open-tts/web`. Call out platform assumptions and any consequential behavior that remains unverified.
 
-## Lean Diffs, Tests, and Copy
+## Lean Diffs and Tidiness
 
-- **Cut before adding.** Remove dead paths, unused helpers, speculative abstractions, and compatibility shims for unreleased or unused config shapes. Every added line should address a real requirement or operating failure, not a contrived edge case.
-- **Stay narrowly scoped.** Avoid drive-by refactors, unrelated renames, and formatting churn outside touched lines.
-- **Test real boundaries concisely.** Mock `fetch`, WebSockets, or Obsidian APIs at the IO boundary. Extend existing tests or use compact parameterized cases instead of adding bulky mock scaffolding per edge case.
+- **No dead code.** Every new export, branch, parameter, flag, and config key must have a live caller or reader in the repo. When a design moves from A to B to C during a PR, migrate callers and ship only C.
+- **Require evidence for compatibility branches.** Support shapes that a released version persisted, a mixed-device sync can produce, or a public contract guarantees. If you cannot name the released version, writer, or sync scenario that produces a shape, delete the branch. Do not add shims for hand-edited JSON or abandoned drafts.
+- **No scaffolding or speculative machinery.** Remove one-use wrappers, temporary adapters, investigation leftovers, comments narrating how the change was built, and new hooks or fallback paths without a concrete user failure scenario.
+- **No drive-bys.** Keep untouched lines byte-identical, including formatting, comments, and imports. Any edit removable without changing the requested behavior comes out.
+
+## Tests
+
+- **Exercise the real unit and mock at IO boundaries only.** Mock `fetch`, WebSockets, storage, timers, and Obsidian APIs. Reject tests that mock the unit under test, stub same-package collaborators to mirror implementation, or assert only that a mock received the arguments passed in.
+- **Assert observable behavior, not structure.** Assert return values, persisted state, IO boundary calls, or rendered DOM rather than private fields or internal call order.
+- **Every test must catch a real break.** Name the production change that would make each new test fail. If the answer is "none" or "only deleting the code," the test is fake (`major`, because it gives false confidence).
+- **Avoid repetition.** Cover each distinct failure mode once at the narrowest useful level. Collapse input and output variations into parameterized tables and delete tests for removed paths.
+
+## Documentation and Copy
+
 - **Docs and UI copy describe current state.** Keep `README.md`, `docs/`, and settings descriptions concise, timeless, and matched in length to neighboring entries. Do not put migration narration, deprecation dates, or "existing installs keep X" notes in reference docs or setting descriptions. Put change and migration notes in PR descriptions or release notes instead.

@@ -6,7 +6,7 @@ argument-hint: '[target] [--fix]'
 
 # Review
 
-Review a change against [REVIEW.md](../../../REVIEW.md) and [AGENTS.md](../../../AGENTS.md) before opening or merging a PR. The goal is to catch real product, security, lifecycle, and bloat issues while keeping the diff smaller or flat.
+Review a change against [REVIEW.md](../../../REVIEW.md) and [AGENTS.md](../../../AGENTS.md) before opening or merging a PR. The goal is to catch real product, security, architecture, compatibility, lifecycle, and bloat issues while keeping the diff smaller or flat.
 
 $ARGUMENTS
 
@@ -38,15 +38,35 @@ This is shorthand, not a parser. Read intent.
 2. Inspect the full scope:
    - `git diff --stat <base>...HEAD` (track production code, tests, and docs separately).
    - `git log <base>..HEAD --oneline` and any linked issue or PR description for intent.
-   - The full diff, plus surrounding files and callers so every finding rests on real code rather than diff-only guesses.
+   - Surrounding files and callers so every finding rests on real code rather than diff-only guesses.
 
-### 2. Review Against `REVIEW.md`
+### 2. Triage Structure and Compatibility Before Reading Line-by-Line
 
-Audit the diff and surrounding callers against every section in `REVIEW.md`. Look for real bugs, security risks, UX friction, lifecycle leaks, and unnecessary code, tests, or copy.
+Before inspecting individual hunks, evaluate the shape of the change from the file list and callers:
 
-### 3. Avoid Reviewer Failure Modes
+1. **Group touched files by layer:** provider implementation, core (`open-tts` settings, cache, loader, player), shared UI (`packages/ui`), platform bridge (`packages/obsidian`, `packages/web`), tests, and docs.
+2. **Check integration boundaries:** For every core or shared UI file touched by a provider or integration change, write a one-line justification. Check the diff for concrete provider imports, provider ID comparisons, or provider-specific copy outside documented registration points (`architecture-docs/adding-a-provider.md`). Ask what shared functions would need another edit if a second provider adopted the same capability tomorrow.
+3. **Check ownership and choke points:** For any cross-cutting behavior (migration, validation, secret resolution, notices), list every trigger site and state mutation, and verify whether one existing choke point covers all paths without leaking into cache lookups, playback, or rendering.
+4. **Trace compatibility:** For settings, storage, Obsidian API, or transport changes, trace four real scenarios against the code:
+   - Existing installs upgrading from the previous release's `data.json`.
+   - `data.json` syncing across devices running mixed Obsidian versions, plugin versions, or operating systems (including per-device state such as keychains).
+   - Obsidian versions older than any newly used API (`minAppVersion`) and `@open-tts/web`.
+   - Locked, unavailable, or failing optional host services (OS keychains, clipboard, WebKit audio/WebSocket limits).
+   Also check every compatibility fallback in the diff: name the released writer or sync scenario that produces it, or mark it for removal.
 
-- **Do not bloat the diff.** Never recommend defensive guards or 50-line mock tests for contrived scenarios that do not happen in real Obsidian or web usage. Every proposed addition must name a realistic trigger and consequence.
+### 3. Audit Implementation, Tests, and Copy
+
+Read the full diff and surrounding callers against every section in `REVIEW.md`:
+
+- Check the normal path, failure path, cancellation, and cleanup across package and lifecycle boundaries.
+- Check every new export, helper, branch, and config key for a live caller in the repo. Report unused exports or dead paths as `cut`.
+- For each new or changed test, name the production change that would make it fail, check what remains real after mocks are applied, and check whether another test already covers the same failure mode.
+- Check docs, comments, and settings copy for accuracy, conciseness, and absence of build narration or drive-by edits.
+
+### 4. Avoid Reviewer Failure Modes
+
+- **Structural and compatibility defects count even when tests pass.** Provider policy leaking into core, scattered triggers, missing compatibility paths, and fake tests can be `blocker` or `major` even when the current implementation works today. Report a structural defect once at its common cause rather than scattering separate comments across symptoms.
+- **Do not bloat the diff.** Never recommend defensive guards or bulky mock tests for contrived scenarios that cannot happen in real Obsidian or web usage. Every proposed addition must name a realistic trigger and consequence.
 - **Cut before adding.** Prefer simplifying or deleting code, tests, or copy over layering on checks and caveats.
 - **Skip pedantry.** Passing a clean diff is a win. Do not file style preferences or minor nits.
 
@@ -59,7 +79,7 @@ If no real issues or cuts remain, report `PASS` and note any behavior that still
 Otherwise, list numbered findings with:
 - Severity: `blocker`, `major`, or `cut`
 - Exact `file:line`
-- Realistic trigger and consequence (or what makes the code, test, or copy unnecessary)
+- Realistic trigger and consequence, compatibility impact, or misplaced ownership (or what makes the code, test, or copy unnecessary)
 - Smallest concrete fix
 
 ## Fix Mode (`--fix`)
