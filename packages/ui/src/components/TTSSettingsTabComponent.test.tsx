@@ -5,6 +5,7 @@ import { TTSSettingsTabComponent } from "./TTSSettingsTabComponent";
 import {
   AudioStore,
   GEMINI_RETIREMENT_DATE,
+  OPENAI_RETIREMENT_DATE,
   TTSPluginSettingsStore,
   modelProviders,
 } from "open-tts";
@@ -133,6 +134,56 @@ describe("TTSPluginSettingsTab", () => {
         false,
       ],
       ["gemini-3.8-flash-tts", "Gemini 3.8 Flash Text-to-Speech", false],
+    ]);
+  });
+
+  it("marks legacy OpenAI models as retiring before cutoff and auto-switches while dropping retired options on/after cutoff", async () => {
+    const cutoff = Date.parse(`${OPENAI_RETIREMENT_DATE}T00:00:00Z`);
+    const readOptions = (selectedLabel: string) =>
+      Array.from(
+        screen.getByDisplayValue(selectedLabel).querySelectorAll("option"),
+      ).map((opt) => [opt.value, opt.textContent, opt.disabled]);
+
+    vi.useFakeTimers();
+    vi.setSystemTime(cutoff - 1);
+    await act(async () => {
+      await stores.settingsStore.updateModelSpecificSettings("openai", {
+        openai_ttsModel: "tts-1",
+      });
+    });
+
+    const view = render(
+      <TTSSettingsTabComponent
+        store={stores.settingsStore}
+        player={stores.audioStore}
+      />,
+    );
+    expect(readOptions("tts-1 (Retiring)")).toEqual([
+      ["gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini", false],
+      ["gpt-4o-mini-tts", "gpt-4o-mini-tts (Retiring)", false],
+      ["tts-1", "tts-1 (Retiring)", false],
+      ["tts-1-hd", "tts-1-hd (Retiring)", false],
+    ]);
+    expect(screen.getByText(/being retired by OpenAI/i)).toBeDefined();
+    expect(
+      screen.getByRole("link", { name: "different pricing" }),
+    ).toBeDefined();
+
+    vi.setSystemTime(cutoff);
+    view.unmount();
+    await act(async () => {
+      render(
+        <TTSSettingsTabComponent
+          store={stores.settingsStore}
+          player={stores.audioStore}
+        />,
+      );
+    });
+    expect(stores.settingsStore.settings.openai_ttsModel).toBe(
+      "gpt-realtime-2.1-mini",
+    );
+    expect(readOptions("gpt-realtime-2.1-mini")).toEqual([
+      ["gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini", false],
     ]);
   });
 });
