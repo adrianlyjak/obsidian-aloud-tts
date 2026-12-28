@@ -160,6 +160,7 @@ describe("TTSPluginSettingsTab", () => {
     );
     expect(readOptions("tts-1 (Retiring)")).toEqual([
       ["gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini", false],
+      ["gpt-realtime-2.1", "gpt-realtime-2.1", false],
       ["gpt-4o-mini-tts", "gpt-4o-mini-tts (Retiring)", false],
       ["tts-1", "tts-1 (Retiring)", false],
       ["tts-1-hd", "tts-1-hd (Retiring)", false],
@@ -184,6 +185,7 @@ describe("TTSPluginSettingsTab", () => {
     );
     expect(readOptions("gpt-realtime-2.1-mini")).toEqual([
       ["gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini", false],
+      ["gpt-realtime-2.1", "gpt-realtime-2.1", false],
     ]);
   });
 });

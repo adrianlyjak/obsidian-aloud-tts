@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "../player/TTSPluginSettings";
-import { OPENAI_REALTIME_TTS_MODEL, openAITextToSpeech } from "./openai";
+import {
+  OPENAI_REALTIME_FLAGSHIP_MODEL,
+  OPENAI_REALTIME_TTS_MODEL,
+  openAITextToSpeech,
+} from "./openai";
 
 type Event = { type: string; [key: string]: unknown };
 class MockSocket {
@@ -36,11 +40,13 @@ const settings = {
 
 function speak(
   signal?: AbortSignal,
+  model: string = OPENAI_REALTIME_TTS_MODEL,
 ): ReturnType<typeof openAITextToSpeech.call> {
+  const effectiveSettings = { ...settings, openai_ttsModel: model };
   return openAITextToSpeech.call(
     "Only this paragraph.",
-    openAITextToSpeech.convertToOptions(settings),
-    settings,
+    openAITextToSpeech.convertToOptions(effectiveSettings),
+    effectiveSettings,
     { textBefore: "Previous paragraph, not spoken or sent." },
     signal,
   );
@@ -68,71 +74,74 @@ describe("OpenAI Realtime TTS", () => {
     vi.unstubAllGlobals();
   });
 
-  it("uses only the ephemeral key on the socket and returns the spoken PCM", async () => {
-    const result = speak();
-    const socket = await waitForSocket();
-    expect(socket.url).toBe(
-      "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini",
-    );
-    expect(socket.protocols).toEqual([
-      "realtime",
-      "openai-insecure-api-key.ek_test",
-    ]);
-    const [url, request] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.openai.com/v1/realtime/client_secrets");
-    expect(request?.headers).toMatchObject({
-      Authorization: "Bearer sk-user-test",
-    });
-    expect(request?.redirect).toBe("error");
-    expect(JSON.parse(String(request?.body))).toMatchObject({
-      session: {
-        model: "gpt-realtime-2.1-mini",
-        instructions: expect.stringContaining("Read softly."),
-        output_modalities: ["audio"],
-        audio: {
-          input: { turn_detection: null },
-          output: {
-            format: { type: "audio/pcm", rate: 24000 },
-            voice: "marin",
+  it.each([OPENAI_REALTIME_TTS_MODEL, OPENAI_REALTIME_FLAGSHIP_MODEL])(
+    "uses only the ephemeral key on the socket and returns spoken PCM for %s",
+    async (model) => {
+      const result = speak(undefined, model);
+      const socket = await waitForSocket();
+      expect(socket.url).toBe(
+        `wss://api.openai.com/v1/realtime?model=${model}`,
+      );
+      expect(socket.protocols).toEqual([
+        "realtime",
+        "openai-insecure-api-key.ek_test",
+      ]);
+      const [url, request] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://api.openai.com/v1/realtime/client_secrets");
+      expect(request?.headers).toMatchObject({
+        Authorization: "Bearer sk-user-test",
+      });
+      expect(request?.redirect).toBe("error");
+      expect(JSON.parse(String(request?.body))).toMatchObject({
+        session: {
+          model,
+          instructions: expect.stringContaining("Read softly."),
+          output_modalities: ["audio"],
+          audio: {
+            input: { turn_detection: null },
+            output: {
+              format: { type: "audio/pcm", rate: 24000 },
+              voice: "marin",
+            },
           },
         },
-      },
-    });
+      });
 
-    socket.receive({ type: "session.created" });
-    expect(
-      socket.send.mock.calls.map(([message]) => JSON.parse(message)),
-    ).toEqual([
-      {
-        type: "conversation.item.create",
-        item: {
-          type: "message",
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: "<transcript>\nOnly this paragraph.\n</transcript>",
-            },
-          ],
+      socket.receive({ type: "session.created" });
+      expect(
+        socket.send.mock.calls.map(([message]) => JSON.parse(message)),
+      ).toEqual([
+        {
+          type: "conversation.item.create",
+          item: {
+            type: "message",
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: "<transcript>\nOnly this paragraph.\n</transcript>",
+              },
+            ],
+          },
         },
-      },
-      { type: "response.create", response: { output_modalities: ["audio"] } },
-    ]);
+        { type: "response.create", response: { output_modalities: ["audio"] } },
+      ]);
 
-    socket.receive({ type: "response.output_audio.delta", delta: "AQI=" });
-    socket.receive({ type: "response.output_audio.delta", delta: "AwQ=" });
-    socket.receive({
-      type: "response.done",
-      response: { status: "completed" },
-    });
-    const audio = await result;
-    expect(audio).toMatchObject({
-      format: "pcm",
-      pcmMetadata: { sampleRate: 24000, channels: 1, bitDepth: 16 },
-    });
-    expect([...new Uint8Array(audio.data)]).toEqual([1, 2, 3, 4]);
-    expect(socket.close).toHaveBeenCalledOnce();
-  });
+      socket.receive({ type: "response.output_audio.delta", delta: "AQI=" });
+      socket.receive({ type: "response.output_audio.delta", delta: "AwQ=" });
+      socket.receive({
+        type: "response.done",
+        response: { status: "completed" },
+      });
+      const audio = await result;
+      expect(audio).toMatchObject({
+        format: "pcm",
+        pcmMetadata: { sampleRate: 24000, channels: 1, bitDepth: 16 },
+      });
+      expect([...new Uint8Array(audio.data)]).toEqual([1, 2, 3, 4]);
+      expect(socket.close).toHaveBeenCalledOnce();
+    },
+  );
 
   it("does not send a socket credential after a token request fails", async () => {
     fetchMock.mockResolvedValue(new Response("", { status: 401 }));

@@ -3,6 +3,16 @@ import type { AudioData, ErrorMessage, TTSModelOptions } from "./tts-model";
 import { TTSErrorInfo } from "./tts-model";
 
 export const OPENAI_REALTIME_TTS_MODEL = "gpt-realtime-2.1-mini";
+export const OPENAI_REALTIME_FLAGSHIP_MODEL = "gpt-realtime-2.1";
+export const OPENAI_REALTIME_MODELS = [
+  OPENAI_REALTIME_TTS_MODEL,
+  OPENAI_REALTIME_FLAGSHIP_MODEL,
+] as const;
+
+export function isOpenAIRealtimeModel(model: string): boolean {
+  return (OPENAI_REALTIME_MODELS as readonly string[]).includes(model);
+}
+
 export const OPENAI_REALTIME_VOICES = [
   "alloy",
   "ash",
@@ -18,8 +28,7 @@ export const OPENAI_REALTIME_VOICES = [
 
 const SAMPLE_RATE = 24000;
 const REQUEST_TIMEOUT_MS = 90_000;
-const OPENAI_REALTIME_SOCKET =
-  "wss://api.openai.com/v1/realtime?model=" + OPENAI_REALTIME_TTS_MODEL;
+const OPENAI_REALTIME_SOCKET_BASE = "wss://api.openai.com/v1/realtime?model=";
 
 interface RealtimeServerEvent {
   type?: string;
@@ -102,6 +111,10 @@ export async function callOpenAIRealtimeSpeech(
     request.abort(new TTSErrorInfo("OpenAI Realtime speech request timed out"));
   }, REQUEST_TIMEOUT_MS);
 
+  const model = isOpenAIRealtimeModel(options.model)
+    ? options.model
+    : OPENAI_REALTIME_TTS_MODEL;
+
   try {
     if (request.signal.aborted) throw request.signal.reason;
     const response = await fetch(
@@ -118,7 +131,7 @@ export async function callOpenAIRealtimeSpeech(
           expires_after: { anchor: "created_at", seconds: 60 },
           session: {
             type: "realtime",
-            model: OPENAI_REALTIME_TTS_MODEL,
+            model,
             output_modalities: ["audio"],
             instructions: [
               "You are a text-to-speech engine. Read aloud only the exact text inside <transcript> tags, word for word, verbatim.",
@@ -150,7 +163,12 @@ export async function callOpenAIRealtimeSpeech(
         "OpenAI returned an invalid Realtime client secret",
       );
     }
-    const data = await collectRealtimeAudio(spokenText, value, request.signal);
+    const data = await collectRealtimeAudio(
+      spokenText,
+      model,
+      value,
+      request.signal,
+    );
     return {
       data,
       format: "pcm",
@@ -164,6 +182,7 @@ export async function callOpenAIRealtimeSpeech(
 
 function collectRealtimeAudio(
   spokenText: string,
+  model: string,
   clientSecret: string,
   signal: AbortSignal,
 ): Promise<ArrayBuffer> {
@@ -174,10 +193,10 @@ function collectRealtimeAudio(
     }
     let socket: WebSocket;
     try {
-      socket = new WebSocket(OPENAI_REALTIME_SOCKET, [
-        "realtime",
-        "openai-insecure-api-key." + clientSecret,
-      ]);
+      socket = new WebSocket(
+        OPENAI_REALTIME_SOCKET_BASE + encodeURIComponent(model),
+        ["realtime", "openai-insecure-api-key." + clientSecret],
+      );
     } catch {
       reject(new TTSErrorInfo("Could not open OpenAI Realtime connection"));
       return;
