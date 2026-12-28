@@ -395,6 +395,20 @@ details[open] .tts-error-details {
   gap: var(--size-2-3);
 }
 
+.tts-menu-error {
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
+  color: var(--text-error);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.tts-menu-error-detail {
+  margin-top: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
 /* Playback button group - fill width evenly */
 .tts-menu-playback-group {
   padding: var(--size-2-2);

@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import * as React from "react";
 import { setIcon } from "obsidian";
-import { TTSActions } from "open-tts";
+import { TTSActions, TTSErrorInfo } from "open-tts";
 import { AudioStore } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 
@@ -59,6 +59,7 @@ export const TTSControlMenuContent = observer(
         {/* Grabber for mobile drawer UI */}
         <div className="menu-grabber" />
         <div className="menu-scroll">
+          {active?.error && <PlaybackError error={active.error} />}
           {/* Playback controls group */}
           <div className="menu-group tts-menu-playback-group">
             <div className="tts-menu-row tts-menu-playback">
@@ -159,6 +160,20 @@ export const TTSControlMenuContent = observer(
     );
   },
 );
+
+const PlaybackError: React.FC<{ error: TTSErrorInfo }> = ({ error }) => {
+  // Providers can echo part of the API key in their 401 message
+  const detail =
+    error.httpErrorCode === 401
+      ? "Please check your API key."
+      : error.ttsJsonMessage();
+  return (
+    <div className="tts-menu-error" role="alert">
+      <div>{error.message}</div>
+      {detail && <div className="tts-menu-error-detail">{detail}</div>}
+    </div>
+  );
+};
 
 interface IconButtonProps {
   icon: string;
