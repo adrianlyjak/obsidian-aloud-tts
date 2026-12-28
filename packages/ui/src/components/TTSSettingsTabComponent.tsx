@@ -49,6 +49,9 @@ export const TTSSettingsTabComponent: React.FC<{
   player: AudioStore;
 }> = observer(({ store, player }) => {
   const [isActive, setActive] = React.useState(false);
+  React.useEffect(() => {
+    void store.migrateSettings();
+  }, [store]);
   const ProviderSettings = providerSettingsViews[store.settings.modelProvider];
   return (
     <>

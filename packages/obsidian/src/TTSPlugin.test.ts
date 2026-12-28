@@ -1,10 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { Notice } from "obsidian";
 import { REGISTRY, pluginSettingsStore } from "open-tts";
-import TTSPlugin, {
-  ProxiedTTSModel,
-  formatRetiredModelNotice,
-} from "./TTSPlugin";
+import TTSPlugin, { ProxiedTTSModel } from "./TTSPlugin";
 
 // Mock all the heavy dependencies
 vi.mock("./TTSCodemirror", () => ({
@@ -24,14 +21,16 @@ vi.mock("open-tts", () => ({
   })),
   ChunkLoader: vi.fn(),
   pluginSettingsStore: vi.fn((_load, _save, opts) => {
-    opts?.onRetiredModelMigrated?.({
+    opts?.onSettingsMigrated?.({
       provider: "gemini",
       from: "gemini-2.5-flash-preview-tts",
       to: "gemini-3.8-flash-lite-tts",
+      notice:
+        "Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
     });
     return Promise.resolve({
       settings: { modelProvider: "gemini" },
-      migrateRetiredModels: vi.fn(() => Promise.resolve([])),
+      migrateSettings: vi.fn(() => Promise.resolve([])),
     });
   }),
   MARKETING_NAME: "Aloud",
@@ -244,31 +243,22 @@ describe("TTSPlugin", () => {
     expect(Notice).toHaveBeenCalledWith(
       "Aloud: Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
     );
-    expect(
-      formatRetiredModelNotice({
-        provider: "gemini",
-        from: "gemini-2.5-pro-preview-tts",
-        to: "gemini-3.8-flash-lite-tts",
-      }),
-    ).toBe(
-      "Aloud: Switched from retired gemini-2.5-pro-preview-tts to gemini-3.8-flash-lite-tts.",
-    );
   });
 
-  it("runs the pre-call migration hook before dispatching TTS", async () => {
+  it("runs the pre-convert migration hook synchronously before reading provider options", () => {
     vi.clearAllMocks();
-    const onBeforeCall = vi.fn().mockResolvedValue(undefined);
     const settings: any = {
       modelProvider: "openai",
       openai_apiKey: "sk-test",
       openai_ttsModel: "tts-1",
     };
-    const proxy = ProxiedTTSModel(settings, onBeforeCall);
+    const onBeforeConvert = vi.fn(() => {
+      settings.openai_ttsModel = "gpt-realtime-2.1-mini";
+    });
+    const proxy = ProxiedTTSModel(settings, onBeforeConvert);
     const options = proxy.convertToOptions(settings);
 
-    await proxy.call("Hello", options, settings);
-
-    expect(onBeforeCall).toHaveBeenCalledWith("openai");
-    expect(REGISTRY.openai.call).toHaveBeenCalledTimes(1);
+    expect(onBeforeConvert).toHaveBeenCalledWith("openai");
+    expect(options.model).toBe("gpt-realtime-2.1-mini");
   });
 });

@@ -81,6 +81,28 @@ export const geminiTextToSpeech: TTSModel = {
       model: settings.gemini_ttsModel,
     };
   },
+  migrateSettings: (settings, now = Date.now()) => {
+    const replacement = getRetiredModelReplacement(
+      DEFAULT_GEMINI_MODELS,
+      settings.gemini_ttsModel,
+      now,
+    );
+    if (!replacement) {
+      return undefined;
+    }
+    const from = settings.gemini_ttsModel;
+    settings.gemini_ttsModel = replacement;
+    const shouldNotify =
+      settings.modelProvider === "gemini" || Boolean(settings.gemini_apiKey);
+    return {
+      provider: "gemini",
+      from,
+      to: replacement,
+      ...(shouldNotify
+        ? { notice: `Switched from retired ${from} to ${replacement}.` }
+        : {}),
+    };
+  },
 };
 
 export async function validateApiKeyGemini(

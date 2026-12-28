@@ -27,6 +27,14 @@ export interface AudioTextContext {
   textAfter?: string;
 }
 
+export interface SettingsMigration {
+  provider: ModelProvider;
+  from: string;
+  to: string;
+  /** User-facing message when the provider is active or configured; omit for silent migrations. */
+  notice?: string;
+}
+
 // Interface for batch text-to-speech requests
 export interface TTSModel {
   /**
@@ -49,6 +57,12 @@ export interface TTSModel {
    * of shared settings to apply, when this provider is selected. E.g. read openai_apiKey and openai_apiUrl,
    * and return { API_KEY: openai_apiKey, API_URL: openai_apiUrl } */
   convertToOptions(settings: TTSPluginSettings): TTSModelOptions;
+
+  /** Migrates retired provider settings in place, returning details if anything changed. */
+  migrateSettings?(
+    settings: TTSPluginSettings,
+    now?: number,
+  ): SettingsMigration | undefined;
 }
 
 /**

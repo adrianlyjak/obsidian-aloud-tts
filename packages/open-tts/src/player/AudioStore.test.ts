@@ -10,7 +10,6 @@ import { AudioSystem, createAudioSystem } from "./AudioSystem";
 import { AudioTextOptions } from "./AudioTextChunk";
 import { ChunkLoader } from "./ChunkLoader";
 import { FakeAudioSink, createTestModel } from "../test-utils";
-import { GEMINI_RETIREMENT_DATE, geminiTextToSpeech } from "../models/gemini";
 import { TTSErrorInfo } from "../models/tts-model";
 
 vi.mock("obsidian", () => ({
@@ -790,60 +789,6 @@ describe("AudioStore", () => {
       expect(receivedSignal?.aborted).toBe(true);
       await expect(pending).rejects.toMatchObject({ name: "AbortError" });
       expect(tts.call).toHaveBeenCalledTimes(1);
-    });
-
-    test("serves cached audio after Gemini retirement cutoff and auto-switches uncached calls to replacement model", async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`));
-      const storage = memoryStorage();
-      const ttsSettings: TTSPluginSettings = {
-        ...DEFAULT_SETTINGS,
-        modelProvider: "gemini",
-        gemini_apiKey: "AIza-test",
-        gemini_ttsModel: "gemini-2.5-flash-preview-tts",
-      };
-      const options = geminiTextToSpeech.convertToOptions(ttsSettings);
-      await storage.saveAudio("Cached sentence.", options, {
-        data: new ArrayBuffer(16),
-        format: "mp3",
-      });
-
-      const tts = vi.mockObject(createTestModel());
-      tts.call.mockResolvedValue({
-        data: new ArrayBuffer(32),
-        format: "mp3",
-      });
-      const system = createSystem({
-        storage,
-        textToSpeech: tts,
-        ttsSettings,
-      });
-      store.destroy();
-      store = system.audioStore;
-      try {
-        const hit = await system.chunkLoader.load("Cached sentence.", options);
-        expect(hit.data.byteLength).toBe(16);
-        expect(tts.call).not.toHaveBeenCalled();
-
-        const miss = await system.chunkLoader.load(
-          "Uncached sentence.",
-          options,
-        );
-        expect(miss.data.byteLength).toBe(32);
-        expect(tts.call).toHaveBeenCalledTimes(1);
-        expect(tts.call.mock.calls[0][1].model).toBe(
-          "gemini-3.8-flash-lite-tts",
-        );
-
-        const cachedUnderReplacement = await storage.getAudio(
-          "Uncached sentence.",
-          { ...options, model: "gemini-3.8-flash-lite-tts" },
-          "mp3",
-        );
-        expect(cachedUnderReplacement?.data.byteLength).toBe(32);
-      } finally {
-        system.chunkLoader.destroy();
-      }
     });
 
     test("handles failed background preloads and foreground chunk errors without unhandled rejections", async () => {

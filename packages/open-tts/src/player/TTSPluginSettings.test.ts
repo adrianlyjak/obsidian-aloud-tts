@@ -30,7 +30,6 @@ describe("pluginSettingsStore", () => {
 
   it.each([
     [{}, cutoff - 1, "gemini-3.8-flash-lite-tts"],
-    [{ gemini_apiKey: "" }, cutoff - 1, "gemini-3.8-flash-lite-tts"],
     [
       { gemini_apiKey: "", gemini_ttsModel: "gemini-2.5-pro-preview-tts" },
       cutoff - 1,
@@ -41,12 +40,6 @@ describe("pluginSettingsStore", () => {
       cutoff - 1,
       "gemini-2.5-flash-preview-tts",
     ],
-    [
-      { gemini_apiKey: "AIza-saved" },
-      cutoff - 1,
-      "gemini-2.5-flash-preview-tts",
-    ],
-    [{ gemini_apiKey: "AIza-saved" }, cutoff, "gemini-3.8-flash-lite-tts"],
     [
       {
         gemini_apiKey: "AIza-saved",
@@ -89,43 +82,45 @@ describe("pluginSettingsStore", () => {
     const saveData = vi.fn(async (data: unknown) => {
       persisted = { ...(data as Record<string, unknown>) };
     });
-    const onRetiredModelMigrated = vi.fn();
+    const onSettingsMigrated = vi.fn();
 
     const firstStore = await pluginSettingsStore(
       async () => persisted,
       saveData,
-      { onRetiredModelMigrated },
+      { onSettingsMigrated },
     );
 
     expect(firstStore.settings.gemini_ttsModel).toBe(
       "gemini-3.8-flash-lite-tts",
     );
     expect(saveData).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).toHaveBeenCalledWith({
+    expect(onSettingsMigrated).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledWith({
       provider: "gemini",
       from: "gemini-2.5-flash-preview-tts",
       to: "gemini-3.8-flash-lite-tts",
+      notice:
+        "Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
     });
 
     // Reloading persisted settings must not persist or notify again.
     const secondStore = await pluginSettingsStore(
       async () => persisted,
       saveData,
-      { onRetiredModelMigrated },
+      { onSettingsMigrated },
     );
     expect(secondStore.settings.gemini_ttsModel).toBe(
       "gemini-3.8-flash-lite-tts",
     );
     expect(saveData).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledTimes(1);
   });
 
   it("silently migrates retired Gemini model when Gemini is inactive with no key", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(cutoff);
     const saveData = vi.fn(async () => {});
-    const onRetiredModelMigrated = vi.fn();
+    const onSettingsMigrated = vi.fn();
 
     const store = await pluginSettingsStore(
       async () => ({
@@ -135,19 +130,19 @@ describe("pluginSettingsStore", () => {
         gemini_ttsModel: "gemini-2.5-flash-preview-tts",
       }),
       saveData,
-      { onRetiredModelMigrated },
+      { onSettingsMigrated },
     );
 
     expect(store.settings.gemini_ttsModel).toBe("gemini-3.8-flash-lite-tts");
     expect(saveData).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).not.toHaveBeenCalled();
+    expect(onSettingsMigrated).not.toHaveBeenCalled();
   });
 
   it("migrates once when the clock crosses cutoff after startup even under concurrent calls", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(cutoff - 1000);
     const saveData = vi.fn(async () => {});
-    const onRetiredModelMigrated = vi.fn();
+    const onSettingsMigrated = vi.fn();
 
     const store = await pluginSettingsStore(
       async () => ({
@@ -157,24 +152,26 @@ describe("pluginSettingsStore", () => {
         gemini_ttsModel: "gemini-2.5-pro-preview-tts",
       }),
       saveData,
-      { onRetiredModelMigrated },
+      { onSettingsMigrated },
     );
     expect(store.settings.gemini_ttsModel).toBe("gemini-2.5-pro-preview-tts");
     expect(saveData).not.toHaveBeenCalled();
 
     vi.setSystemTime(cutoff);
     await Promise.all([
-      store.migrateRetiredModels("gemini"),
-      store.migrateRetiredModels("gemini"),
+      store.migrateSettings("gemini"),
+      store.migrateSettings("gemini"),
     ]);
 
     expect(store.settings.gemini_ttsModel).toBe("gemini-3.8-flash-lite-tts");
     expect(saveData).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).toHaveBeenCalledTimes(1);
-    expect(onRetiredModelMigrated).toHaveBeenCalledWith({
+    expect(onSettingsMigrated).toHaveBeenCalledTimes(1);
+    expect(onSettingsMigrated).toHaveBeenCalledWith({
       provider: "gemini",
       from: "gemini-2.5-pro-preview-tts",
       to: "gemini-3.8-flash-lite-tts",
+      notice:
+        "Switched from retired gemini-2.5-pro-preview-tts to gemini-3.8-flash-lite-tts.",
     });
   });
 

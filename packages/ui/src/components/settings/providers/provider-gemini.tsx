@@ -55,12 +55,6 @@ const GeminiModelComponent: React.FC<{
     selectedModel?.replacement ??
     "Gemini 3.8 Flash-Lite Text-to-Speech";
 
-  React.useEffect(() => {
-    if (isRetired) {
-      void store.migrateRetiredModels("gemini");
-    }
-  }, [isRetired, store]);
-
   const description = isRetiring
     ? `This model is being retired by Google. Switch to ${replacementName}.`
     : "The Gemini TTS model to use.";

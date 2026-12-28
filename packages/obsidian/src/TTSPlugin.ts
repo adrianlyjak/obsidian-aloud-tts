@@ -13,7 +13,6 @@ import { createTTSActions } from "open-tts";
 import {
   MARKETING_NAME,
   ModelProvider,
-  RetiredModelMigration,
   TTSPluginSettings,
   TTSPluginSettingsStore,
   pluginSettingsStore,
@@ -292,8 +291,10 @@ export default class TTSPlugin extends Plugin {
       () => this.loadData(),
       (data) => this.saveData(data),
       {
-        onRetiredModelMigrated: (migration) => {
-          new Notice(formatRetiredModelNotice(migration));
+        onSettingsMigrated: (migration) => {
+          if (migration.notice) {
+            new Notice(`${MARKETING_NAME}: ${migration.notice}`);
+          }
         },
       },
     );
@@ -307,9 +308,9 @@ export default class TTSPlugin extends Plugin {
       audioStore: (sys) => loadAudioStore({ system: sys }),
       storage: () => cache,
       ttsModel: (system) =>
-        ProxiedTTSModel(system.settings, (provider) =>
-          this.settings.migrateRetiredModels(provider),
-        ),
+        ProxiedTTSModel(system.settings, (provider) => {
+          void this.settings.migrateSettings(provider);
+        }),
       chunkLoader: (system) => new ChunkLoader({ system }),
       config: () => ({
         backgroundLoaderIntervalMillis: 1000,
@@ -319,29 +320,21 @@ export default class TTSPlugin extends Plugin {
   }
 }
 
-export function formatRetiredModelNotice(
-  migration: RetiredModelMigration,
-): string {
-  return `${MARKETING_NAME}: Switched from retired ${migration.from} to ${migration.to}.`;
-}
-
 export function ProxiedTTSModel(
   settings: TTSPluginSettings,
-  onBeforeCall?: (provider?: ModelProvider) => Promise<unknown> | unknown,
+  onBeforeConvert?: (provider: ModelProvider) => void,
 ): TTSModel {
   const getModel = (provider = settings.modelProvider) => {
     return REGISTRY[provider];
   };
   return {
-    call: async (
+    call: (
       text: string,
       options: TTSModelOptions,
       settings: TTSPluginSettings,
       context?: AudioTextContext,
       signal?: AbortSignal,
     ) => {
-      const provider = options.provider ?? settings.modelProvider;
-      await onBeforeCall?.(provider);
       return getModel(options.provider).call(
         text,
         options,
@@ -354,6 +347,7 @@ export function ProxiedTTSModel(
       return getModel(settings.modelProvider).validateConnection(settings);
     },
     convertToOptions: (settings: TTSPluginSettings) => {
+      onBeforeConvert?.(settings.modelProvider);
       return {
         ...getModel(settings.modelProvider).convertToOptions(settings),
         provider: settings.modelProvider,
