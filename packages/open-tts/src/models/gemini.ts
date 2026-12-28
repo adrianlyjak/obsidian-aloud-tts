@@ -23,7 +23,6 @@ export interface GeminiModel {
   value: string;
   retiresOn?: string;
   replacement?: string;
-  hidden?: boolean;
   transport: "interactions" | "generateContent";
 }
 
@@ -50,14 +49,6 @@ export const DEFAULT_GEMINI_MODELS: readonly GeminiModel[] = [
     value: "gemini-2.5-pro-preview-tts",
     retiresOn: GEMINI_RETIREMENT_DATE,
     replacement: GEMINI_FLASH_TTS,
-    transport: "generateContent",
-  },
-  {
-    label: "Gemini 3.1 Flash Preview Text-to-Speech",
-    value: "gemini-3.1-flash-tts-preview",
-    retiresOn: GEMINI_RETIREMENT_DATE,
-    replacement: GEMINI_FLASH_LITE_TTS,
-    hidden: true,
     transport: "generateContent",
   },
 ] as const;

@@ -477,11 +477,7 @@ describe("Gemini 3.8 text to speech", () => {
   const wav = "UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
   const cutoff = Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`);
 
-  it.each([
-    "gemini-2.5-flash-preview-tts",
-    "gemini-2.5-pro-preview-tts",
-    "gemini-3.1-flash-tts-preview",
-  ])(
+  it.each(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"])(
     "preserves saved legacy model %s without parse-time rewrite or resetting voice/style",
     async (savedModel) => {
       const store = await pluginSettingsStore(
@@ -504,11 +500,7 @@ describe("Gemini 3.8 text to speech", () => {
     },
   );
 
-  it.each([
-    "gemini-2.5-flash-preview-tts",
-    "gemini-2.5-pro-preview-tts",
-    "gemini-3.1-flash-tts-preview",
-  ])(
+  it.each(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"])(
     "allows legacy model %s via generateContent at 1ms before retirement cutoff",
     async (model) => {
       vi.useFakeTimers();
@@ -537,7 +529,6 @@ describe("Gemini 3.8 text to speech", () => {
   it.each([
     ["gemini-2.5-flash-preview-tts", GEMINI_FLASH_LITE_TTS, 0],
     ["gemini-2.5-pro-preview-tts", GEMINI_FLASH_TTS, 0],
-    ["gemini-3.1-flash-tts-preview", GEMINI_FLASH_LITE_TTS, 0],
     ["gemini-2.5-flash-preview-tts", GEMINI_FLASH_LITE_TTS, 1],
   ])(
     "rejects %s at cutoff+%dms before network call with non-retryable HTTP 410",

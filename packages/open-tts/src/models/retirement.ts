@@ -10,7 +10,6 @@ export interface RetirableModel {
   label: string;
   value: string;
   retiresOn?: string;
-  hidden?: boolean;
 }
 
 /**
@@ -32,7 +31,7 @@ export function isModelRetired(
 
 /**
  * Builds dropdown options for curated models with optional retirement dates.
- * - Before cutoff: retiring models show a "(Retiring)" suffix (unless hidden and unselected).
+ * - Before cutoff: retiring models show a "(Retiring)" suffix.
  * - On/after cutoff: retired models are hidden unless currently selected, in which case
  *   a disabled "<label> (Retired)" row is returned so OptionSelect does not append an
  *   enabled fallback row.
@@ -44,23 +43,20 @@ export function getVisibleModelOptions<T extends RetirableModel>(
 ): SelectOption[] {
   const options: SelectOption[] = [];
   for (const model of models) {
-    const isSelected = model.value === selectedValue;
     if (!model.retiresOn) {
-      if (!model.hidden || isSelected) {
-        options.push({ label: model.label, value: model.value });
-      }
+      options.push({ label: model.label, value: model.value });
       continue;
     }
 
     if (isModelRetired(model.retiresOn, now)) {
-      if (isSelected) {
+      if (model.value === selectedValue) {
         options.push({
           label: `${model.label} (Retired)`,
           value: model.value,
           disabled: true,
         });
       }
-    } else if (!model.hidden || isSelected) {
+    } else {
       options.push({
         label: `${model.label} (Retiring)`,
         value: model.value,

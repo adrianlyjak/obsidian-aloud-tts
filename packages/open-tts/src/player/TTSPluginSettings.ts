@@ -2,9 +2,13 @@ import { action, observable } from "mobx";
 import { TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
-import { GEMINI_FLASH_LITE_TTS } from "../models/gemini";
+import {
+  GEMINI_FLASH_LITE_TTS,
+  GEMINI_RETIREMENT_DATE,
+} from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
+import { isModelRetired } from "../models/retirement";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
 
 export type TTSPluginSettings = {
@@ -370,7 +374,9 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const raw = toParse as any;
   const defaultGeminiModel =
-    raw.gemini_apiKey && !raw.gemini_ttsModel
+    raw.gemini_apiKey &&
+    !raw.gemini_ttsModel &&
+    !isModelRetired(GEMINI_RETIREMENT_DATE)
       ? LEGACY_GEMINI_TTS_MODEL
       : DEFAULT_SETTINGS.gemini_ttsModel;
 

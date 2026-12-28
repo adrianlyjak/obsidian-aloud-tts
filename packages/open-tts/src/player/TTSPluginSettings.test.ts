@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   pluginSettingsStore,
   DEFAULT_SETTINGS,
   TTSPluginSettings,
 } from "./TTSPluginSettings";
+import { GEMINI_RETIREMENT_DATE } from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 
 describe("pluginSettingsStore", () => {
@@ -21,25 +22,44 @@ describe("pluginSettingsStore", () => {
     expect(store.settings.gemini_ttsModel).toBe("gemini-3.8-flash-lite-tts");
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const cutoff = Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`);
+
   it.each([
-    [{}, "gemini-3.8-flash-lite-tts"],
-    [{ gemini_apiKey: "" }, "gemini-3.8-flash-lite-tts"],
+    [{}, cutoff - 1, "gemini-3.8-flash-lite-tts"],
+    [{ gemini_apiKey: "" }, cutoff - 1, "gemini-3.8-flash-lite-tts"],
     [
       { gemini_apiKey: "", gemini_ttsModel: "gemini-2.5-pro-preview-tts" },
+      cutoff - 1,
       "gemini-2.5-pro-preview-tts",
     ],
     [
-      { gemini_ttsModel: "gemini-3.1-flash-tts-preview" },
-      "gemini-3.1-flash-tts-preview",
+      { gemini_ttsModel: "gemini-2.5-flash-preview-tts" },
+      cutoff - 1,
+      "gemini-2.5-flash-preview-tts",
     ],
-    [{ gemini_apiKey: "AIza-saved" }, "gemini-2.5-flash-preview-tts"],
     [
-      { gemini_apiKey: "AIza-saved", gemini_ttsModel: "gemini-3.8-flash-tts" },
-      "gemini-3.8-flash-tts",
+      { gemini_apiKey: "AIza-saved" },
+      cutoff - 1,
+      "gemini-2.5-flash-preview-tts",
+    ],
+    [{ gemini_apiKey: "AIza-saved" }, cutoff, "gemini-3.8-flash-lite-tts"],
+    [
+      {
+        gemini_apiKey: "AIza-saved",
+        gemini_ttsModel: "gemini-2.5-pro-preview-tts",
+      },
+      cutoff,
+      "gemini-2.5-pro-preview-tts",
     ],
   ])(
-    "resolves Gemini model on saved installation %j to %s",
-    async (saved, expectedModel) => {
+    "resolves Gemini model on saved installation %j at %i to %s",
+    async (saved, now, expectedModel) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
       const store = await pluginSettingsStore(
         async () => ({ version: 2, ...saved }),
         async () => {},

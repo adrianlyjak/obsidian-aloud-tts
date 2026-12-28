@@ -30,28 +30,13 @@ describe("model retirement helpers", () => {
       value: "other-old",
       retiresOn: "2027-01-30",
     },
-    {
-      label: "Hidden Old Model",
-      value: "hidden-old",
-      retiresOn: "2027-01-30",
-      hidden: true,
-    },
   ];
 
-  it("labels retiring models and omits hidden unselected models before cutoff", () => {
+  it("labels retiring models before cutoff", () => {
     expect(getVisibleModelOptions(models, "new-model", cutoff - 1)).toEqual([
       { label: "New Model", value: "new-model" },
       { label: "Old Model (Retiring)", value: "old-model" },
       { label: "Other Old Model (Retiring)", value: "other-old" },
-    ]);
-  });
-
-  it("shows a hidden retiring model when it is the saved selection before cutoff", () => {
-    expect(getVisibleModelOptions(models, "hidden-old", cutoff - 1)).toEqual([
-      { label: "New Model", value: "new-model" },
-      { label: "Old Model (Retiring)", value: "old-model" },
-      { label: "Other Old Model (Retiring)", value: "other-old" },
-      { label: "Hidden Old Model (Retiring)", value: "hidden-old" },
     ]);
   });
 
@@ -62,14 +47,6 @@ describe("model retirement helpers", () => {
     expect(getVisibleModelOptions(models, "old-model", cutoff)).toEqual([
       { label: "New Model", value: "new-model" },
       { label: "Old Model (Retired)", value: "old-model", disabled: true },
-    ]);
-    expect(getVisibleModelOptions(models, "hidden-old", cutoff)).toEqual([
-      { label: "New Model", value: "new-model" },
-      {
-        label: "Hidden Old Model (Retired)",
-        value: "hidden-old",
-        disabled: true,
-      },
     ]);
   });
 
