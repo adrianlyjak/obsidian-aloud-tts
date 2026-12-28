@@ -6,6 +6,7 @@ General guidance:
 - Code style: always type function arguments and return values; avoid `any`. Prefer descriptive names and early returns. Keep comments minimal and purposeful.
 - UI/tests: use Testing Library patterns; avoid relying on implementation details. Clean DOM state is handled in `test-setup.ts`.
 - Pre-PR review: read [REVIEW.md](REVIEW.md) and run the repo `review` skill (`.agents/skills/review/SKILL.md`) against your branch diff before opening a PR.
+- UI design and styling: read the repo `design` skill (`.agents/skills/design/SKILL.md`) before designing or changing UI components, CSS, settings, or animations, and verify desktop and mobile pixels with `local-qa`.
 
 Detailed documentation index:
 - [overall-structure.md](architecture-docs/overall-structure.md) explains the high level design of the audio system, and its integration with Obsidian.
