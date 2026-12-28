@@ -39,6 +39,7 @@ Aloud runs inside user-chosen light themes, dark themes, and community themes (M
 - **Use Obsidian's native control classes:**
   - **Toggles:** `.setting-item.mod-toggle` containing `<label class="checkbox-container [is-enabled]"><input type="checkbox" /></label>`. Bare `<input type="checkbox">` stretches to full width on Obsidian mobile, and omitting `mod-toggle` drops the switch onto a second left-aligned row.
   - **Dropdowns:** Always put `className="dropdown"` on `<select>` so it gets Obsidian's native surface and chevron.
+  - **Sliders:** Use `className="slider"` on `<input type="range">` and avoid overriding `::-webkit-slider-runnable-track` or `::-webkit-slider-thumb` heights, which breaks Obsidian's native thumb vertical alignment.
   - **Buttons:** Use `mod-cta` for primary actions, `mod-warning` for destructive confirmations (never inline `backgroundColor: var(--background-modifier-error)` without `mod-warning`, which leaves dark text on red), `clickable-icon` for icon buttons, and `clickable-icon mod-raised` for floating mobile buttons.
   - **Menus and sheets:** Use `menu mod-sheet` for phone bottom sheets and `menu` for desktop popovers. Anchor popovers relative to their trigger (`top: calc(100% + 4px)` or `bottom: calc(100% + 4px)`) so they never cover sibling buttons.
 
