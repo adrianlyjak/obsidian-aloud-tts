@@ -99,7 +99,16 @@ export function TooltipSpan({
   }, [tooltip, tooltipOptions, tooltipService]);
 
   return (
-    <span style={style} ref={ref} className={className}>
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        ...style,
+      }}
+      ref={ref}
+      className={className}
+    >
       {children}
     </span>
   );
@@ -128,7 +137,12 @@ export function Spinner({
   return (
     <span
       className={`${className || ""} fade-in ${visible ? "visible" : ""}`}
-      style={style}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        ...style,
+      }}
     >
       <Icons.Loader2 size={16} className="tts-spin" />
     </span>
