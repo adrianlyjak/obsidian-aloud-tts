@@ -170,15 +170,17 @@ dialog::backdrop {
   height: 1.2rem;
   margin: 0 auto;
   padding: 2px;
-  gap: 1px;
+  gap: 2.5px;
 }
 
 .tts-audio-visualizer-bar {
   background-color: #cccccc;
-  border-radius: 1px;
-  width: 2px;
-  min-height: 3px;
-  transition: height 0.04s linear;
+  border-radius: 999px;
+  width: 2.5px;
+  height: 100%;
+  transform-origin: center;
+  transform: scaleY(0.16);
+  will-change: transform;
 }
 
 /* Web-specific error text styling */
