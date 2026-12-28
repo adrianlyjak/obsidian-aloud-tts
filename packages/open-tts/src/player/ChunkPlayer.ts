@@ -755,9 +755,16 @@ const loadCheckLoop = (
       }
     });
   };
-  return CancellablePromise.cancelFn(inner(), () => {
-    cancelled = true;
-  });
+  return CancellablePromise.cancelFn(
+    inner().catch((e) => {
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
+        console.warn("audio load loop stopped", e);
+      }
+    }),
+    () => {
+      cancelled = true;
+    },
+  );
 };
 
 function monitorTextForChanges(

@@ -68,7 +68,7 @@ describe("TTSPluginSettingsTab", () => {
     }
   });
 
-  it("shows retiring Gemini 2.5 models before cutoff and disables retired selection on/after cutoff", async () => {
+  it("shows retiring Gemini 2.5 models before cutoff and auto-switches while dropping retired options on/after cutoff", async () => {
     const cutoff = Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`);
     const readOptions = (selectedLabel: string) =>
       Array.from(
@@ -114,43 +114,18 @@ describe("TTSPluginSettingsTab", () => {
     ).toBeDefined();
 
     vi.setSystemTime(cutoff);
+    view.unmount();
     await act(async () => {
-      await stores.settingsStore.updateModelSpecificSettings("gemini", {
-        gemini_ttsModel: "gemini-2.5-pro-preview-tts",
-      });
+      render(
+        <TTSSettingsTabComponent
+          store={stores.settingsStore}
+          player={stores.audioStore}
+        />,
+      );
     });
-    view.rerender(
-      <TTSSettingsTabComponent
-        store={stores.settingsStore}
-        player={stores.audioStore}
-      />,
+    expect(stores.settingsStore.settings.gemini_ttsModel).toBe(
+      "gemini-3.8-flash-lite-tts",
     );
-    expect(
-      readOptions("Gemini 2.5 Pro Preview Text-to-Speech (Retired)"),
-    ).toEqual([
-      [
-        "gemini-3.8-flash-lite-tts",
-        "Gemini 3.8 Flash-Lite Text-to-Speech",
-        false,
-      ],
-      ["gemini-3.8-flash-tts", "Gemini 3.8 Flash Text-to-Speech", false],
-      [
-        "gemini-2.5-pro-preview-tts",
-        "Gemini 2.5 Pro Preview Text-to-Speech (Retired)",
-        true,
-      ],
-    ]);
-    expect(
-      screen.getByText(
-        /has been retired by Google\. Switch to Gemini 3\.8 Flash Text-to-Speech\./,
-      ),
-    ).toBeDefined();
-
-    await act(async () => {
-      await stores.settingsStore.updateModelSpecificSettings("gemini", {
-        gemini_ttsModel: "gemini-3.8-flash-lite-tts",
-      });
-    });
     expect(readOptions("Gemini 3.8 Flash-Lite Text-to-Speech")).toEqual([
       [
         "gemini-3.8-flash-lite-tts",

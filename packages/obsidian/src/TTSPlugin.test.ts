@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { REGISTRY } from "open-tts";
-import TTSPlugin, { ProxiedTTSModel } from "./TTSPlugin";
+import { Notice } from "obsidian";
+import { REGISTRY, pluginSettingsStore } from "open-tts";
+import TTSPlugin, {
+  ProxiedTTSModel,
+  formatRetiredModelNotice,
+} from "./TTSPlugin";
 
 // Mock all the heavy dependencies
 vi.mock("./TTSCodemirror", () => ({
@@ -19,13 +23,19 @@ vi.mock("open-tts", () => ({
     settings: { modelProvider: "openai" },
   })),
   ChunkLoader: vi.fn(),
-  pluginSettingsStore: vi.fn(() =>
-    Promise.resolve({
-      settings: { modelProvider: "openai" },
-    }),
-  ),
-  MARKETING_NAME: "TestTTS",
-  MARKETING_NAME_LONG: "Test TTS Plugin",
+  pluginSettingsStore: vi.fn((_load, _save, opts) => {
+    opts?.onRetiredModelMigrated?.({
+      provider: "gemini",
+      from: "gemini-2.5-flash-preview-tts",
+      to: "gemini-3.8-flash-lite-tts",
+    });
+    return Promise.resolve({
+      settings: { modelProvider: "gemini" },
+      migrateRetiredModels: vi.fn(() => Promise.resolve([])),
+    });
+  }),
+  MARKETING_NAME: "Aloud",
+  MARKETING_NAME_LONG: "Aloud: text to speech",
   REGISTRY: {
     openai: {
       call: vi.fn(),
@@ -209,5 +219,56 @@ describe("TTSPlugin", () => {
       undefined,
     );
     expect(REGISTRY.openaicompat.call).not.toHaveBeenCalled();
+  });
+
+  it("shows one Obsidian Notice when a retired Gemini model is migrated on settings load", async () => {
+    vi.clearAllMocks();
+    const mockApp = {
+      workspace: { on: vi.fn(), off: vi.fn() },
+      vault: { on: vi.fn(), off: vi.fn() },
+    } as any;
+    const mockManifest = {
+      id: "test-plugin",
+      name: "Test Plugin",
+      version: "1.0.0",
+      author: "Test Author",
+      minAppVersion: "0.12.0",
+      description: "Test plugin description",
+    };
+
+    const plugin = new TTSPlugin(mockApp, mockManifest);
+    await plugin.loadSettings();
+
+    expect(pluginSettingsStore).toHaveBeenCalledTimes(1);
+    expect(Notice).toHaveBeenCalledTimes(1);
+    expect(Notice).toHaveBeenCalledWith(
+      "Aloud: Switched from retired gemini-2.5-flash-preview-tts to gemini-3.8-flash-lite-tts.",
+    );
+    expect(
+      formatRetiredModelNotice({
+        provider: "gemini",
+        from: "gemini-2.5-pro-preview-tts",
+        to: "gemini-3.8-flash-lite-tts",
+      }),
+    ).toBe(
+      "Aloud: Switched from retired gemini-2.5-pro-preview-tts to gemini-3.8-flash-lite-tts.",
+    );
+  });
+
+  it("runs the pre-call migration hook before dispatching TTS", async () => {
+    vi.clearAllMocks();
+    const onBeforeCall = vi.fn().mockResolvedValue(undefined);
+    const settings: any = {
+      modelProvider: "openai",
+      openai_apiKey: "sk-test",
+      openai_ttsModel: "tts-1",
+    };
+    const proxy = ProxiedTTSModel(settings, onBeforeCall);
+    const options = proxy.convertToOptions(settings);
+
+    await proxy.call("Hello", options, settings);
+
+    expect(onBeforeCall).toHaveBeenCalledWith("openai");
+    expect(REGISTRY.openai.call).toHaveBeenCalledTimes(1);
   });
 });

@@ -55,12 +55,15 @@ const GeminiModelComponent: React.FC<{
     selectedModel?.replacement ??
     "Gemini 3.8 Flash-Lite Text-to-Speech";
 
-  let description = "The Gemini TTS model to use.";
-  if (isRetired) {
-    description = `This model has been retired by Google. Switch to ${replacementName}.`;
-  } else if (isRetiring) {
-    description = `This model is being retired by Google. Switch to ${replacementName}.`;
-  }
+  React.useEffect(() => {
+    if (isRetired) {
+      void store.migrateRetiredModels("gemini");
+    }
+  }, [isRetired, store]);
+
+  const description = isRetiring
+    ? `This model is being retired by Google. Switch to ${replacementName}.`
+    : "The Gemini TTS model to use.";
 
   return (
     <OptionSelectSetting
@@ -69,11 +72,7 @@ const GeminiModelComponent: React.FC<{
       store={store}
       provider="gemini"
       fieldName="gemini_ttsModel"
-      options={getVisibleModelOptions(
-        DEFAULT_GEMINI_MODELS,
-        selectedValue,
-        now,
-      )}
+      options={getVisibleModelOptions(DEFAULT_GEMINI_MODELS, now)}
     />
   );
 });

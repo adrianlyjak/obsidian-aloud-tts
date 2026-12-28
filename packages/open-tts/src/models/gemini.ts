@@ -1,6 +1,9 @@
 import { Content, GenerateContentResponse, GoogleGenAI } from "@google/genai";
 import { base64ToArrayBuffer } from "../util/misc";
-import { createModelRetiredError, isModelRetired } from "./retirement";
+import {
+  createModelUnavailableError,
+  getRetiredModelReplacement,
+} from "./retirement";
 import {
   AudioTextContext,
   ErrorMessage,
@@ -48,25 +51,17 @@ export const DEFAULT_GEMINI_MODELS: readonly GeminiModel[] = [
     label: "Gemini 2.5 Pro Preview Text-to-Speech",
     value: "gemini-2.5-pro-preview-tts",
     retiresOn: GEMINI_RETIREMENT_DATE,
-    replacement: GEMINI_FLASH_TTS,
+    replacement: GEMINI_FLASH_LITE_TTS,
     transport: "generateContent",
   },
 ] as const;
-
-function geminiRetiredError(model: string, replacement: string): TTSErrorInfo {
-  return createModelRetiredError(
-    `Gemini retired ${model}. Choose ${replacement} in settings.`,
-  );
-}
 
 function geminiUnavailableError(
   model: string,
   replacement: string,
 ): TTSErrorInfo {
-  return createModelRetiredError(
-    `Gemini model ${model} is unavailable. Choose ${replacement} in settings.`,
-    "model_unavailable",
-    404,
+  return createModelUnavailableError(
+    `Gemini model ${model} is unavailable. Switch to ${replacement} in settings.`,
   );
 }
 
@@ -199,15 +194,14 @@ export async function geminiCallTextToSpeech(
   context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
-  const model = options.model || GEMINI_FLASH_LITE_TTS;
+  const requestedModel = options.model || GEMINI_FLASH_LITE_TTS;
+  const model =
+    getRetiredModelReplacement(DEFAULT_GEMINI_MODELS, requestedModel) ??
+    requestedModel;
   const modelEntry = DEFAULT_GEMINI_MODELS.find(
     (entry) => entry.value === model,
   );
   const replacement = modelEntry?.replacement ?? GEMINI_FLASH_LITE_TTS;
-
-  if (modelEntry?.retiresOn && isModelRetired(modelEntry.retiresOn)) {
-    throw geminiRetiredError(model, replacement);
-  }
 
   const useLegacyGenerateContent =
     modelEntry?.transport === "generateContent" ||
@@ -246,9 +240,7 @@ export async function geminiCallTextToSpeech(
         mapped.status === "NOT_FOUND" ||
         mapped.errorDetails?.error?.type === "NOT_FOUND")
     ) {
-      throw isModelRetired(modelEntry.retiresOn)
-        ? geminiRetiredError(model, replacement)
-        : geminiUnavailableError(model, replacement);
+      throw geminiUnavailableError(model, replacement);
     }
     throw mapped;
   }

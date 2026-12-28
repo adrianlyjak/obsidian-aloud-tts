@@ -433,10 +433,7 @@ export function TTSErrorInfoView(props: {
 function getMoreInfo(error: TTSErrorInfo): string {
   if (error.httpErrorCode === 401) {
     return "Please check your API key.";
-  } else if (
-    error.ttsErrorCode() === "model_retired" ||
-    error.ttsErrorCode() === "model_unavailable"
-  ) {
+  } else if (error.ttsErrorCode() === "model_unavailable") {
     return error.ttsJsonMessage() ?? "";
   } else if (error.httpErrorCode === 429) {
     return "Make sure your API token has enough credits or you are not exceeding rate limits.";

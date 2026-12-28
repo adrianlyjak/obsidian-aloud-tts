@@ -1,7 +1,7 @@
 import { TTSCodeMirror } from "./TTSCodemirror";
 import { createPlayerSynchronizer } from "@open-tts/ui";
 
-import { MarkdownView, Plugin, addIcon } from "obsidian";
+import { MarkdownView, Notice, Plugin, addIcon } from "obsidian";
 import { REGISTRY } from "open-tts";
 import { TTSSettingTab } from "./components/TTSPluginSettingsTab";
 import { AudioSink } from "open-tts";
@@ -12,6 +12,8 @@ import { ChunkLoader } from "open-tts";
 import { createTTSActions } from "open-tts";
 import {
   MARKETING_NAME,
+  ModelProvider,
+  RetiredModelMigration,
   TTSPluginSettings,
   TTSPluginSettingsStore,
   pluginSettingsStore,
@@ -281,6 +283,11 @@ export default class TTSPlugin extends Plugin {
     this.settings = await pluginSettingsStore(
       () => this.loadData(),
       (data) => this.saveData(data),
+      {
+        onRetiredModelMigrated: (migration) => {
+          new Notice(formatRetiredModelNotice(migration));
+        },
+      },
     );
 
     const audio = await WebAudioSink.create();
@@ -291,7 +298,10 @@ export default class TTSPlugin extends Plugin {
       audioSink: () => audio,
       audioStore: (sys) => loadAudioStore({ system: sys }),
       storage: () => cache,
-      ttsModel: (system) => ProxiedTTSModel(system.settings),
+      ttsModel: (system) =>
+        ProxiedTTSModel(system.settings, (provider) =>
+          this.settings.migrateRetiredModels(provider),
+        ),
       chunkLoader: (system) => new ChunkLoader({ system }),
       config: () => ({
         backgroundLoaderIntervalMillis: 1000,
@@ -301,18 +311,29 @@ export default class TTSPlugin extends Plugin {
   }
 }
 
-export function ProxiedTTSModel(settings: TTSPluginSettings): TTSModel {
+export function formatRetiredModelNotice(
+  migration: RetiredModelMigration,
+): string {
+  return `${MARKETING_NAME}: Switched from retired ${migration.from} to ${migration.to}.`;
+}
+
+export function ProxiedTTSModel(
+  settings: TTSPluginSettings,
+  onBeforeCall?: (provider?: ModelProvider) => Promise<unknown> | unknown,
+): TTSModel {
   const getModel = (provider = settings.modelProvider) => {
     return REGISTRY[provider];
   };
   return {
-    call: (
+    call: async (
       text: string,
       options: TTSModelOptions,
       settings: TTSPluginSettings,
       context?: AudioTextContext,
       signal?: AbortSignal,
     ) => {
+      const provider = options.provider ?? settings.modelProvider;
+      await onBeforeCall?.(provider);
       return getModel(options.provider).call(
         text,
         options,

@@ -792,7 +792,7 @@ describe("AudioStore", () => {
       expect(tts.call).toHaveBeenCalledTimes(1);
     });
 
-    test("serves cached audio after Gemini retirement cutoff and fails uncached without retries", async () => {
+    test("serves cached audio after Gemini retirement cutoff and auto-switches uncached calls to replacement model", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`));
       const storage = memoryStorage();
@@ -808,10 +808,14 @@ describe("AudioStore", () => {
         format: "mp3",
       });
 
-      const callSpy = vi.spyOn(geminiTextToSpeech, "call");
+      const tts = vi.mockObject(createTestModel());
+      tts.call.mockResolvedValue({
+        data: new ArrayBuffer(32),
+        format: "mp3",
+      });
       const system = createSystem({
         storage,
-        textToSpeech: geminiTextToSpeech,
+        textToSpeech: tts,
         ttsSettings,
       });
       store.destroy();
@@ -819,18 +823,64 @@ describe("AudioStore", () => {
       try {
         const hit = await system.chunkLoader.load("Cached sentence.", options);
         expect(hit.data.byteLength).toBe(16);
-        expect(callSpy).not.toHaveBeenCalled();
+        expect(tts.call).not.toHaveBeenCalled();
 
-        const missError = await system.chunkLoader
-          .load("Uncached sentence.", options)
-          .catch((e) => e);
-        expect(missError).toBeInstanceOf(TTSErrorInfo);
-        expect(missError.httpErrorCode).toBe(410);
-        expect(missError.ttsErrorCode()).toBe("model_retired");
-        expect(callSpy).toHaveBeenCalledTimes(1);
+        const miss = await system.chunkLoader.load(
+          "Uncached sentence.",
+          options,
+        );
+        expect(miss.data.byteLength).toBe(32);
+        expect(tts.call).toHaveBeenCalledTimes(1);
+        expect(tts.call.mock.calls[0][1].model).toBe(
+          "gemini-3.8-flash-lite-tts",
+        );
+
+        const cachedUnderReplacement = await storage.getAudio(
+          "Uncached sentence.",
+          { ...options, model: "gemini-3.8-flash-lite-tts" },
+          "mp3",
+        );
+        expect(cachedUnderReplacement?.data.byteLength).toBe(32);
       } finally {
-        callSpy.mockRestore();
         system.chunkLoader.destroy();
+      }
+    });
+
+    test("handles failed background preloads and foreground chunk errors without unhandled rejections", async () => {
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown) => {
+        unhandled.push(reason);
+      };
+      process.on("unhandledRejection", onUnhandled);
+
+      const tts: TTSModel = {
+        ...createTestModel(),
+        call: vi
+          .fn()
+          .mockRejectedValue(
+            new TTSErrorInfo("HTTP 401 error", undefined, 401),
+          ),
+      };
+      const system = createSystem({ textToSpeech: tts });
+      store.destroy();
+      store = system.audioStore;
+      try {
+        system.chunkLoader.preload("Preload chunk 1.", { model: "m" }, 0);
+        system.chunkLoader.preload("Preload chunk 2.", { model: "m" }, 1);
+        await store.startPlayer({
+          text: "First failing sentence. Second failing sentence.",
+          filename: "fail.md",
+          start: 0,
+          end: 48,
+        });
+        await waitForPassing(async () => {
+          expect(store.activeText?.error?.httpErrorCode).toBe(401);
+        });
+        await new Promise((r) => setTimeout(r, 30));
+        expect(unhandled).toEqual([]);
+      } finally {
+        system.chunkLoader.destroy();
+        process.off("unhandledRejection", onUnhandled);
       }
     });
   });

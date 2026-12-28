@@ -3,13 +3,13 @@ import { TTSErrorInfo } from "./tts-model";
 export interface SelectOption {
   label: string;
   value: string;
-  disabled?: boolean;
 }
 
 export interface RetirableModel {
   label: string;
   value: string;
   retiresOn?: string;
+  replacement?: string;
 }
 
 /**
@@ -30,15 +30,27 @@ export function isModelRetired(
 }
 
 /**
+ * Resolves a retired model to its replacement on or after its retirement date.
+ */
+export function getRetiredModelReplacement<T extends RetirableModel>(
+  models: readonly T[],
+  modelValue: string,
+  now: number = Date.now(),
+): string | undefined {
+  const entry = models.find((model) => model.value === modelValue);
+  if (entry?.replacement && isModelRetired(entry.retiresOn, now)) {
+    return entry.replacement;
+  }
+  return undefined;
+}
+
+/**
  * Builds dropdown options for curated models with optional retirement dates.
  * - Before cutoff: retiring models show a "(Retiring)" suffix.
- * - On/after cutoff: retired models are hidden unless currently selected, in which case
- *   a disabled "<label> (Retired)" row is returned so OptionSelect does not append an
- *   enabled fallback row.
+ * - On/after cutoff: retired models are omitted.
  */
 export function getVisibleModelOptions<T extends RetirableModel>(
   models: readonly T[],
-  selectedValue: string,
   now: number = Date.now(),
 ): SelectOption[] {
   const options: SelectOption[] = [];
@@ -48,15 +60,7 @@ export function getVisibleModelOptions<T extends RetirableModel>(
       continue;
     }
 
-    if (isModelRetired(model.retiresOn, now)) {
-      if (model.value === selectedValue) {
-        options.push({
-          label: `${model.label} (Retired)`,
-          value: model.value,
-          disabled: true,
-        });
-      }
-    } else {
+    if (!isModelRetired(model.retiresOn, now)) {
       options.push({
         label: `${model.label} (Retiring)`,
         value: model.value,
@@ -66,21 +70,20 @@ export function getVisibleModelOptions<T extends RetirableModel>(
   return options;
 }
 
-export function createModelRetiredError(
-  message: string,
-  code: string = "model_retired",
-  httpErrorCode: number = 410,
+export function createModelUnavailableError(
+  detailMessage: string,
+  status: string = "Model unavailable, switch in settings",
 ): TTSErrorInfo {
   return new TTSErrorInfo(
-    message,
+    status,
     {
       error: {
-        message,
+        message: detailMessage,
         type: "invalid_request_error",
-        code,
+        code: "model_unavailable",
         param: null,
       },
     },
-    httpErrorCode,
+    404,
   );
 }
