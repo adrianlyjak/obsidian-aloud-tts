@@ -7,6 +7,7 @@ import {
 } from "../models/tts-model";
 import { AudioData } from "../models/tts-model";
 import { convertToPlayableFormat } from "../util/audioProcessing";
+import { resolveRetiredModelOptions } from "./TTSPluginSettings";
 
 /** manages loading and caching of tracks */
 export class ChunkLoader {
@@ -19,6 +20,7 @@ export class ChunkLoader {
   private localCache: CachedAudio[] = [];
   private backgroundRequestProcessor: IntervalDaemon;
   private garbageCollector: IntervalDaemon;
+  private abortController = new AbortController();
 
   constructor({ system }: { system: AudioSystem }) {
     this.system = system;
@@ -99,6 +101,7 @@ export class ChunkLoader {
   }
 
   destroy(): void {
+    this.abortController.abort();
     this.backgroundRequestProcessor.stop();
     this.garbageCollector.stop();
     // Clear caches and queue on destroy
@@ -116,11 +119,14 @@ export class ChunkLoader {
       text,
       options,
       requestedTime: Date.now(),
-      result: this.tryLoadTrack(text, options, 0, 3, context).catch((e) => {
-        this.destroyCachedAudio(audio);
-        throw e;
-      }),
+      result: null as unknown as Promise<AudioData>,
     };
+    audio.result = this.tryLoadTrack(audio, 0, 3, context).catch((e) => {
+      this.destroyCachedAudio(audio);
+      throw e;
+    });
+    // Background preloads may fail before any foreground caller awaits audio.result.
+    audio.result.catch(() => {});
     return audio;
   }
 
@@ -144,10 +150,15 @@ export class ChunkLoader {
     const itemOptions: TTSModelOptions = item.options;
 
     this.backgroundActiveCount += 1; // Increment active *requests* count by 1
-    this.load(item.text, itemOptions, item.context).finally(() => {
-      this.backgroundActiveCount -= 1;
-      this.processBackgroundQueue(); // Check for more work
-    });
+    this.load(item.text, itemOptions, item.context)
+      .catch(() => {})
+      .finally(() => {
+        if (this.abortController.signal.aborted) {
+          return;
+        }
+        this.backgroundActiveCount -= 1;
+        this.processBackgroundQueue(); // Check for more work
+      });
 
     return true; // Keep processor running if queue might still have items or requests are active
   }
@@ -160,15 +171,24 @@ export class ChunkLoader {
   }
 
   private async tryLoadTrack(
-    track: string,
-    options: TTSModelOptions,
+    audioEntry: CachedAudio,
     attempt: number = 0,
     maxAttempts: number = 3,
     context: AudioTextContext = {},
   ): Promise<AudioData> {
+    const signal = this.abortController.signal;
+    if (signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
     try {
-      return await this.loadTrack(track, options, context);
+      return await this.loadTrack(audioEntry, context, signal);
     } catch (ex) {
+      if (
+        signal.aborted ||
+        (ex instanceof DOMException && ex.name === "AbortError")
+      ) {
+        throw ex;
+      }
       console.warn("error loading track", ex);
       const errorInfo = ex instanceof TTSErrorInfo ? ex : undefined;
       const canRetry =
@@ -176,12 +196,9 @@ export class ChunkLoader {
       if (!canRetry) {
         throw ex;
       } else {
-        await new Promise((resolve) =>
-          setTimeout(resolve, 250 * Math.pow(2, attempt)),
-        );
+        await delayWithAbort(250 * Math.pow(2, attempt), signal);
         return await this.tryLoadTrack(
-          track,
-          options,
+          audioEntry,
           attempt + 1,
           maxAttempts,
           context,
@@ -192,33 +209,77 @@ export class ChunkLoader {
 
   /** non-stateful function (barring layers of caching and API calls) */
   private async loadTrack(
-    text: string,
-    options: TTSModelOptions,
+    audioEntry: CachedAudio,
     context: AudioTextContext = {},
+    signal?: AbortSignal,
   ): Promise<AudioData> {
+    const { text, options } = audioEntry;
     // Check cache for mp3 (the playable format we store)
     const cached = await this.system.storage.getAudio(text, options, "mp3");
     if (cached) {
       return cached;
     }
 
+    const effectiveOptions = resolveRetiredModelOptions(
+      options,
+      this.system.settings,
+    );
+    if (effectiveOptions !== options) {
+      const existingReplacement = this.localCache.find(
+        (x) =>
+          x !== audioEntry &&
+          x.text === text &&
+          mobx.comparer.structural(x.options, effectiveOptions),
+      );
+      if (existingReplacement) {
+        return existingReplacement.result;
+      }
+      audioEntry.options = effectiveOptions;
+      const cachedReplacement = await this.system.storage.getAudio(
+        text,
+        effectiveOptions,
+        "mp3",
+      );
+      if (cachedReplacement) {
+        return cachedReplacement;
+      }
+    }
+
     // Call provider and convert to playable format
     const audio = await this.system.ttsModel.call(
       text,
-      options,
+      effectiveOptions,
       this.system.settings,
       context,
+      signal,
     );
     const playable = await convertToPlayableFormat(audio);
 
     // Cache the mp3
-    await this.system.storage.saveAudio(text, options, playable);
+    await this.system.storage.saveAudio(text, effectiveOptions, playable);
 
     return playable;
   }
 }
 
 // --- Helper Interfaces and Functions ---
+function delayWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new DOMException("Aborted", "AbortError"));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 interface IntervalDaemon {
   stop: () => IntervalDaemon;
   startIfNot: () => IntervalDaemon;
@@ -292,9 +353,9 @@ interface CachedAudio {
   /** the index for the text */
   readonly index?: number;
   /** the options used to generate this audio */
-  readonly options: TTSModelOptions;
+  options: TTSModelOptions;
   /** the final result of the request across retries */
-  readonly result: Promise<AudioData>;
+  result: Promise<AudioData>;
   /** the time the request was made. Milliseconds since Unix Epoch. May be updated to prevent deletion */
   requestedTime: number;
 }

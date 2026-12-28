@@ -25,6 +25,7 @@ export class TTSSettingTab extends PluginSettingTab {
   }
 
   display(): void {
+    void this.settings.migrateRetiredModels();
     this.wasPlaying = this.mainPlayer.activeText?.isPlaying || false;
     const containerEl = this.containerEl;
     containerEl.empty();

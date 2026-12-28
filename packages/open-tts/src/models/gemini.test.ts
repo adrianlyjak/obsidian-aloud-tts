@@ -1,10 +1,17 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   geminiTextToSpeech,
   validateApiKeyGemini,
   geminiCallTextToSpeech,
+  GEMINI_FLASH_LITE_TTS,
+  GEMINI_RETIREMENT_DATE,
 } from "./gemini";
-import { DEFAULT_SETTINGS } from "../player/TTSPluginSettings";
+import { openAICompatCallTextToSpeech } from "./openai";
+import { TTSErrorInfo } from "./tts-model";
+import {
+  DEFAULT_SETTINGS,
+  pluginSettingsStore,
+} from "../player/TTSPluginSettings";
 
 // Create mock functions for Google GenAI
 const mockList = vi.fn();
@@ -454,4 +461,255 @@ describe("Gemini Model", () => {
       ).rejects.toThrow("Request failed 'INTERNAL'");
     });
   });
+});
+
+describe("Gemini 3.8 text to speech", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const wav = "UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+  const cutoff = Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`);
+
+  it.each(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"])(
+    "preserves saved legacy model %s before cutoff without resetting voice/style",
+    async (savedModel) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(cutoff - 1);
+      const store = await pluginSettingsStore(
+        async () => ({
+          version: DEFAULT_SETTINGS.version,
+          gemini_ttsModel: savedModel,
+          gemini_ttsVoice: "Kore",
+          gemini_ttsInstructions: "Slow pace",
+        }),
+        vi.fn(),
+      );
+      expect(geminiTextToSpeech.convertToOptions(store.settings)).toMatchObject(
+        {
+          model: savedModel,
+          voice: "Kore",
+          instructions: "Slow pace",
+        },
+      );
+      expect(store.settings.gemini_ttsModel).toBe(savedModel);
+    },
+  );
+
+  it.each(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"])(
+    "allows legacy model %s via generateContent at 1ms before retirement cutoff",
+    async (model) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(cutoff - 1);
+      mockGenerateContent.mockResolvedValue({
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { data: wav } }],
+            },
+          },
+        ],
+      });
+
+      const result = await geminiCallTextToSpeech(
+        "Hello",
+        { apiKey: "test-key", model, voice: "Kore" },
+        DEFAULT_SETTINGS,
+      );
+
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      expect(result.format).toBe("pcm");
+    },
+  );
+
+  it.each([
+    ["gemini-2.5-flash-preview-tts", 0],
+    ["gemini-2.5-pro-preview-tts", 0],
+    ["gemini-2.5-flash-preview-tts", 1],
+  ])(
+    "auto-switches %s at cutoff+%dms to gemini-3.8-flash-lite-tts via interactions",
+    async (model, offsetMs) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(cutoff + offsetMs);
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          steps: [
+            { type: "model_output", content: [{ type: "audio", data: wav }] },
+          ],
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const result = await geminiCallTextToSpeech(
+        "Hello",
+        { apiKey: "test-key", model, voice: "Kore" },
+        DEFAULT_SETTINGS,
+      );
+
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(body.model).toBe(GEMINI_FLASH_LITE_TTS);
+      expect(result.format).toBe("wav");
+    },
+  );
+
+  it("maps early 404 NOT_FOUND on retiring Gemini model to concise non-retryable unavailable error", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(cutoff - 10_000);
+    const error = new Error(
+      'got status: 404 . {"error":{"code":404,"message":"Model not found","status":"NOT_FOUND"}}',
+    );
+    error.name = "ClientError";
+    mockGenerateContent.mockRejectedValue(error);
+
+    const err = await geminiCallTextToSpeech(
+      "Hello",
+      {
+        apiKey: "test-key",
+        model: "gemini-2.5-pro-preview-tts",
+        voice: "Kore",
+      },
+      DEFAULT_SETTINGS,
+    ).catch((e) => e);
+
+    expect(err).toBeInstanceOf(TTSErrorInfo);
+    expect(err.httpErrorCode).toBe(404);
+    expect(err.ttsErrorCode()).toBe("model_unavailable");
+    expect(err.isRetryable).toBe(false);
+    expect(err.message).toBe(
+      "Request failed 'Model unavailable, switch in settings'",
+    );
+    expect(err.ttsJsonMessage()).toContain("unavailable");
+    expect(err.ttsJsonMessage()).toContain(GEMINI_FLASH_LITE_TTS);
+  });
+
+  it("never gates openaicompat after Gemini retirement cutoff", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(cutoff + 60_000);
+    const mockAudioBytes = new ArrayBuffer(64);
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn().mockResolvedValue(mockAudioBytes),
+    } as any);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await openAICompatCallTextToSpeech(
+      "Hello self-hosted",
+      {
+        apiKey: "",
+        apiUri: "http://localhost:8000",
+        voice: "alloy",
+        model: "gemini-2.5-flash-preview-tts",
+        responseFormat: "mp3",
+      },
+      DEFAULT_SETTINGS,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.data).toBe(mockAudioBytes);
+  });
+
+  it("sends only the transcript as text and returns WAV without a PCM wrapper", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        steps: [
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "ignored" }],
+          },
+          { type: "model_output", content: [{ type: "audio", data: wav }] },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      gemini_apiKey: "test-key",
+      gemini_ttsVoice: "Kore",
+      gemini_ttsInstructions: " Slow pace ",
+    };
+    const { signal } = new AbortController();
+    const result = await geminiTextToSpeech.call(
+      "Aloud reads this.",
+      geminiTextToSpeech.convertToOptions(settings),
+      settings,
+      { textBefore: "Do not read the previous paragraph." },
+      signal,
+    );
+
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+    );
+    expect(request).toMatchObject({
+      method: "POST",
+      redirect: "error",
+      headers: { "x-goog-api-key": "test-key" },
+      signal,
+    });
+    expect(JSON.parse(String(request?.body))).toEqual({
+      model: GEMINI_FLASH_LITE_TTS,
+      store: false,
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text: "Aloud reads this.",
+              annotations: [{ type: "speech_metadata", style: "Slow pace" }],
+            },
+          ],
+        },
+      ],
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      generation_config: { speech_config: [{ voice: "Kore" }] },
+    });
+    expect(result.format).toBe("wav");
+    expect(new Uint8Array(result.data)).toEqual(
+      Uint8Array.from(atob(wav), (char) => char.charCodeAt(0)),
+    );
+    expect(result.pcmMetadata).toBeUndefined();
+  });
+
+  it.each([
+    [
+      429,
+      { error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" } },
+      "RESOURCE_EXHAUSTED",
+    ],
+    [
+      400,
+      { error: { code: "invalid_request", message: "Unknown parameter" } },
+      "invalid_request",
+    ],
+  ])(
+    "maps Interactions HTTP %i errors cleanly",
+    async (statusCode, payload, expectedStatus) => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json(payload, { status: statusCode }));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(
+        geminiCallTextToSpeech(
+          "Hello",
+          { model: "gemini-3.9-flash-tts" },
+          DEFAULT_SETTINGS,
+        ),
+      ).rejects.toMatchObject({
+        name: "TTSErrorInfo",
+        httpErrorCode: statusCode,
+        status: expectedStatus,
+      });
+      const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(body.input[0].content[0]).toEqual({ type: "text", text: "Hello" });
+    },
+  );
 });

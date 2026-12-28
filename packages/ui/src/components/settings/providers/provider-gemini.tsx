@@ -1,5 +1,10 @@
 import React from "react";
-import { TTSPluginSettingsStore } from "open-tts";
+import {
+  DEFAULT_GEMINI_MODELS,
+  TTSPluginSettingsStore,
+  getVisibleModelOptions,
+  isModelRetired,
+} from "open-tts";
 import { observer } from "mobx-react-lite";
 import { ApiKeyComponent } from "../api-key-component";
 import { OptionSelectSetting, TextareaSetting } from "../setting-components";
@@ -30,28 +35,44 @@ const GeminiApiKeyComponent: React.FC<{
   );
 });
 
-const DEFAULT_GEMINI_MODELS = [
-  {
-    label: "Gemini 2.5 Flash Preview Text-to-Speech",
-    value: "gemini-2.5-flash-preview-tts",
-  },
-  {
-    label: "Gemini 2.5 Pro Preview Text-to-Speech",
-    value: "gemini-2.5-pro-preview-tts",
-  },
-] as const;
-
 const GeminiModelComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
+  const now = Date.now();
+  const selectedValue = store.settings.gemini_ttsModel;
+  const selectedModel = DEFAULT_GEMINI_MODELS.find(
+    ({ value }) => value === selectedValue,
+  );
+  const isRetired = isModelRetired(selectedModel?.retiresOn, now);
+  const isRetiring = Boolean(selectedModel?.retiresOn) && !isRetired;
+  const replacementModel = selectedModel?.replacement
+    ? DEFAULT_GEMINI_MODELS.find(
+        ({ value }) => value === selectedModel.replacement,
+      )
+    : undefined;
+  const replacementName =
+    replacementModel?.label ??
+    selectedModel?.replacement ??
+    "Gemini 3.8 Flash-Lite Text-to-Speech";
+
+  React.useEffect(() => {
+    if (isRetired) {
+      void store.migrateRetiredModels("gemini");
+    }
+  }, [isRetired, store]);
+
+  const description = isRetiring
+    ? `This model is being retired by Google. Switch to ${replacementName}.`
+    : "The Gemini TTS model to use.";
+
   return (
     <OptionSelectSetting
       name="Model"
-      description="The Gemini TTS model to use."
+      description={description}
       store={store}
       provider="gemini"
       fieldName="gemini_ttsModel"
-      options={DEFAULT_GEMINI_MODELS}
+      options={getVisibleModelOptions(DEFAULT_GEMINI_MODELS, now)}
     />
   );
 });
@@ -63,99 +84,68 @@ const GeminiVoiceComponent: React.FC<{
     {
       label: "Zephyr — Bright",
       value: "Zephyr",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Puck — Upbeat",
       value: "Puck",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Charon — Informative",
       value: "Charon",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Kore — Firm",
       value: "Kore",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Fenrir — Excitable",
       value: "Fenrir",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Leda — Youthful",
       value: "Leda",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Orus — Firm",
       value: "Orus",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Aoede — Breezy",
       value: "Aoede",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Callirrhoe — Easy-going",
       value: "Callirrhoe",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Autonoe — Bright",
       value: "Autonoe",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Enceladus — Breathy",
       value: "Enceladus",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Iapetus — Clear",
       value: "Iapetus",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Umbriel — Easy-going",
       value: "Umbriel",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Algieba — Smooth",
       value: "Algieba",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Despina — Smooth",
       value: "Despina",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
     {
       label: "Erinome — Clear",
       value: "Erinome",
-      models: ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
     },
   ] as const;
-
-  const voices = React.useMemo(() => {
-    return DEFAULT_GEMINI_VOICES.filter((v) =>
-      v.models.includes(store.settings.gemini_ttsModel as any),
-    );
-  }, [store.settings.gemini_ttsModel]);
-
-  React.useEffect(() => {
-    if (voices.find((v) => v.value === store.settings.gemini_ttsVoice)) {
-      return;
-    }
-    store.updateModelSpecificSettings("gemini", {
-      gemini_ttsVoice: voices[0].value,
-    });
-  }, [store.settings.gemini_ttsVoice, voices]);
 
   return (
     <OptionSelectSetting

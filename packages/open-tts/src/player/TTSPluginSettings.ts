@@ -2,8 +2,17 @@ import { action, observable } from "mobx";
 import { TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
+import {
+  DEFAULT_GEMINI_MODELS,
+  GEMINI_FLASH_LITE_TTS,
+  GEMINI_RETIREMENT_DATE,
+} from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
+import {
+  getRetiredModelReplacement,
+  isModelRetired,
+} from "../models/retirement";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
 
 export type TTSPluginSettings = {
@@ -205,6 +214,8 @@ export const modelProviders = [
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 
+const LEGACY_GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
 export const DEFAULT_SETTINGS: TTSPluginSettings = {
   modelProvider: "openai",
   chunkType: "sentence",
@@ -216,7 +227,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   autoScrollPlayerView: true,
   // gemini
   gemini_apiKey: "",
-  gemini_ttsModel: "gemini-2.5-flash-preview-tts",
+  gemini_ttsModel: GEMINI_FLASH_LITE_TTS,
   gemini_ttsVoice: "Zephyr",
   gemini_ttsInstructions: undefined,
   // hume
@@ -279,11 +290,72 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   audioExportDestination: "download",
 } as const;
 
+export interface RetiredModelMigration {
+  provider: ModelProvider;
+  from: string;
+  to: string;
+}
+
+export interface PluginSettingsStoreOptions {
+  onRetiredModelMigrated?: (migration: RetiredModelMigration) => void;
+}
+
+export function migrateRetiredModelSettings(
+  settings: TTSPluginSettings,
+  provider?: ModelProvider,
+  now: number = Date.now(),
+): RetiredModelMigration[] {
+  if (provider && provider !== "gemini") {
+    return [];
+  }
+  const replacement = getRetiredModelReplacement(
+    DEFAULT_GEMINI_MODELS,
+    settings.gemini_ttsModel,
+    now,
+  );
+  if (!replacement) {
+    return [];
+  }
+  const from = settings.gemini_ttsModel;
+  settings.gemini_ttsModel = replacement;
+  return [{ provider: "gemini", from, to: replacement }];
+}
+
+export function resolveRetiredModelOptions(
+  options: TTSModelOptions,
+  settings: TTSPluginSettings,
+  now: number = Date.now(),
+): TTSModelOptions {
+  const provider = options.provider ?? settings.modelProvider;
+  if (provider !== "gemini") {
+    return options;
+  }
+  const replacement = getRetiredModelReplacement(
+    DEFAULT_GEMINI_MODELS,
+    options.model,
+    now,
+  );
+  return replacement ? { ...options, model: replacement } : options;
+}
+
+function shouldNotifyMigration(
+  settings: TTSPluginSettings,
+  migration: RetiredModelMigration,
+): boolean {
+  return (
+    settings.modelProvider === migration.provider ||
+    (migration.provider === "gemini" && Boolean(settings.gemini_apiKey))
+  );
+}
+
 export interface TTSPluginSettingsStore {
   settings: TTSPluginSettings;
   apiKeyValid?: boolean;
   apiKeyError?: string;
   checkApiKey: () => void;
+  migrateRetiredModels: (
+    provider?: ModelProvider,
+  ) => Promise<RetiredModelMigration[]>;
   updateSettings: (settings: Partial<TTSPluginSettings>) => Promise<void>;
   updateModelSpecificSettings: (
     provider: ModelProvider,
@@ -295,6 +367,7 @@ export interface TTSPluginSettingsStore {
 export async function pluginSettingsStore(
   loadData: () => Promise<unknown>,
   saveData: (data: unknown) => Promise<void>,
+  options?: PluginSettingsStoreOptions,
 ): Promise<TTSPluginSettingsStore> {
   const store = observable(
     {
@@ -312,6 +385,24 @@ export async function pluginSettingsStore(
         ].validateConnection(store.settings);
         store.setApiKeyValidity(error ? false : true, error);
       }, 500),
+      migrateRetiredModels: async (
+        provider?: ModelProvider,
+      ): Promise<RetiredModelMigration[]> => {
+        const migrations = migrateRetiredModelSettings(
+          store.settings,
+          provider,
+        );
+        if (migrations.length === 0) {
+          return [];
+        }
+        await saveData(store.settings);
+        for (const migration of migrations) {
+          if (shouldNotifyMigration(store.settings, migration)) {
+            options?.onRetiredModelMigrated?.(migration);
+          }
+        }
+        return migrations;
+      },
       updateSettings: async (
         update: Partial<TTSPluginSettings>,
       ): Promise<void> => {
@@ -353,23 +444,36 @@ export async function pluginSettingsStore(
       apiKeyValid: observable,
       apiKeyError: observable,
       setApiKeyValidity: action,
+      migrateRetiredModels: action,
       updateSettings: action,
     },
   );
+  await store.migrateRetiredModels();
   store.checkApiKey();
   return store;
 }
 
 const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
+  if (!toParse) {
+    return { ...DEFAULT_SETTINGS };
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let data = toParse as any;
-  data = toParse
-    ? {
-        ...DEFAULT_SETTINGS,
-        version: data.version || 0,
-        ...data,
-      }
-    : { ...DEFAULT_SETTINGS };
+  const raw = toParse as any;
+  const defaultGeminiModel =
+    raw.gemini_apiKey &&
+    !raw.gemini_ttsModel &&
+    !isModelRetired(GEMINI_RETIREMENT_DATE)
+      ? LEGACY_GEMINI_TTS_MODEL
+      : DEFAULT_SETTINGS.gemini_ttsModel;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let data: any = {
+    ...DEFAULT_SETTINGS,
+    version: raw.version || 0,
+    ...raw,
+    // Do not switch a saved installation with a Gemini key implicitly.
+    gemini_ttsModel: raw.gemini_ttsModel || defaultGeminiModel,
+  };
   if (data.version < 1) {
     data = migrateToVersion1(data);
   }

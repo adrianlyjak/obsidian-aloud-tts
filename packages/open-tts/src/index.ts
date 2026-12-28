@@ -10,6 +10,7 @@ export * from "./models/openai";
 export * from "./models/openai-like";
 export * from "./models/polly";
 export * from "./models/registry";
+export * from "./models/retirement";
 export * from "./models/tts-model";
 export * from "./player/ActiveAudioText";
 export * from "./player/AudioCache";

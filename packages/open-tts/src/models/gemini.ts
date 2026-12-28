@@ -1,7 +1,12 @@
 import { Content, GenerateContentResponse, GoogleGenAI } from "@google/genai";
 import { base64ToArrayBuffer } from "../util/misc";
 import {
+  createModelUnavailableError,
+  getRetiredModelReplacement,
+} from "./retirement";
+import {
   AudioTextContext,
+  ErrorMessage,
   REQUIRE_API_KEY,
   TTSErrorInfo,
   type TTSModel,
@@ -11,6 +16,54 @@ import type { AudioData } from "./tts-model";
 import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 
 export const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
+
+export const GEMINI_RETIREMENT_DATE = "2027-01-30";
+export const GEMINI_FLASH_LITE_TTS = "gemini-3.8-flash-lite-tts";
+export const GEMINI_FLASH_TTS = "gemini-3.8-flash-tts";
+
+export interface GeminiModel {
+  label: string;
+  value: string;
+  retiresOn?: string;
+  replacement?: string;
+  transport: "interactions" | "generateContent";
+}
+
+export const DEFAULT_GEMINI_MODELS: readonly GeminiModel[] = [
+  {
+    label: "Gemini 3.8 Flash-Lite Text-to-Speech",
+    value: GEMINI_FLASH_LITE_TTS,
+    transport: "interactions",
+  },
+  {
+    label: "Gemini 3.8 Flash Text-to-Speech",
+    value: GEMINI_FLASH_TTS,
+    transport: "interactions",
+  },
+  {
+    label: "Gemini 2.5 Flash Preview Text-to-Speech",
+    value: "gemini-2.5-flash-preview-tts",
+    retiresOn: GEMINI_RETIREMENT_DATE,
+    replacement: GEMINI_FLASH_LITE_TTS,
+    transport: "generateContent",
+  },
+  {
+    label: "Gemini 2.5 Pro Preview Text-to-Speech",
+    value: "gemini-2.5-pro-preview-tts",
+    retiresOn: GEMINI_RETIREMENT_DATE,
+    replacement: GEMINI_FLASH_LITE_TTS,
+    transport: "generateContent",
+  },
+] as const;
+
+function geminiUnavailableError(
+  model: string,
+  replacement: string,
+): TTSErrorInfo {
+  return createModelUnavailableError(
+    `Gemini model ${model} is unavailable. Switch to ${replacement} in settings.`,
+  );
+}
 
 export const geminiTextToSpeech: TTSModel = {
   call: geminiCallTextToSpeech,
@@ -141,6 +194,22 @@ export async function geminiCallTextToSpeech(
   context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
+  const requestedModel = options.model || GEMINI_FLASH_LITE_TTS;
+  const model =
+    getRetiredModelReplacement(DEFAULT_GEMINI_MODELS, requestedModel) ??
+    requestedModel;
+  const modelEntry = DEFAULT_GEMINI_MODELS.find(
+    (entry) => entry.value === model,
+  );
+  const replacement = modelEntry?.replacement ?? GEMINI_FLASH_LITE_TTS;
+
+  const useLegacyGenerateContent =
+    modelEntry?.transport === "generateContent" ||
+    (!modelEntry && model.startsWith("gemini-2.5-"));
+  if (!useLegacyGenerateContent) {
+    return generateSpeechInteraction(text, model, options, signal);
+  }
+
   const ai = new GoogleGenAI({ apiKey: options.apiKey });
   let response: GenerateContentResponse;
   try {
@@ -148,7 +217,7 @@ export async function geminiCallTextToSpeech(
     // the SDK promise against the signal to free the caller on cancel. The
     // underlying HTTPS request may continue in the background.
     const generate = ai.models.generateContent({
-      model: options.model,
+      model,
       contents: formatMessages(options.instructions, context, text),
       config: {
         responseModalities: ["AUDIO"],
@@ -164,7 +233,16 @@ export async function geminiCallTextToSpeech(
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    throw mapGenAIError(error);
+    const mapped = mapGenAIError(error);
+    if (
+      modelEntry?.retiresOn &&
+      (mapped.httpErrorCode === 404 ||
+        mapped.status === "NOT_FOUND" ||
+        mapped.errorDetails?.error?.type === "NOT_FOUND")
+    ) {
+      throw geminiUnavailableError(model, replacement);
+    }
+    throw mapped;
   }
   const res = response.candidates?.[0]?.content?.parts?.[0];
   const generation = res?.inlineData?.data;
@@ -183,6 +261,93 @@ export async function geminiCallTextToSpeech(
       bitDepth: 16,
     },
   };
+}
+
+interface SpeechInteractionResponse {
+  steps?: {
+    type: string;
+    content?: { type: string; data?: string }[];
+  }[];
+}
+
+async function generateSpeechInteraction(
+  text: string,
+  model: string,
+  options: TTSModelOptions,
+  signal?: AbortSignal,
+): Promise<AudioData> {
+  const style = options.instructions?.trim();
+  const response = await fetch(`${GEMINI_API_URL}/v1beta/interactions`, {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": options.apiKey ?? "",
+    },
+    signal,
+    body: JSON.stringify({
+      model,
+      store: false,
+      input: [
+        {
+          type: "user_input",
+          content: [
+            {
+              type: "text",
+              text,
+              ...(style && {
+                annotations: [{ type: "speech_metadata", style }],
+              }),
+            },
+          ],
+        },
+      ],
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      generation_config: {
+        speech_config: [{ voice: options.voice || "Zephyr" }],
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    let errorDetails: ErrorMessage | undefined;
+    let status = `HTTP ${response.status} error`;
+    try {
+      const parsed = (await response.json()) as {
+        error?: {
+          message?: string;
+          status?: string;
+          code?: string | number;
+          details?: unknown;
+        };
+      };
+      if (parsed?.error) {
+        status = parsed.error.status || String(parsed.error.code || status);
+        errorDetails = {
+          error: {
+            message: parsed.error.message || "Unknown error",
+            type: parsed.error.status || String(parsed.error.code || "unknown"),
+            code: String(parsed.error.code || response.status),
+            param: parsed.error.details || null,
+          },
+        };
+      }
+    } catch {
+      // non-JSON error body
+    }
+    throw new TTSErrorInfo(status, errorDetails, response.status);
+  }
+
+  const { steps }: SpeechInteractionResponse = await response.json();
+  const audio = steps
+    ?.filter((step) => step.type === "model_output")
+    .flatMap((step) => step.content ?? [])
+    .filter((part) => part.type === "audio" && part.data)
+    .pop();
+  if (!audio?.data) {
+    throw new Error("Gemini response missing generations");
+  }
+  return { data: base64ToArrayBuffer(audio.data), format: "wav" };
 }
 
 function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
