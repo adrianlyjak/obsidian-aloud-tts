@@ -23,6 +23,7 @@ import { configurableAudioCache } from "./ObsidianPlayer";
 import { AudioTextContext, TTSModel, TTSModelOptions } from "open-tts";
 import { TTSEditorAction } from "./TTSEditorAction";
 import { DetachedPlayerHost } from "./components/DetachedPlayer";
+import { MobilePlaybackButtonHost } from "./components/MobilePlaybackButton";
 
 // standard lucide.dev icon, but for some reason not working as a ribbon icon without registering it
 // https://lucide.dev/icons/audio-lines
@@ -38,6 +39,7 @@ export default class TTSPlugin extends Plugin {
   bridge: ObsidianBridge;
   cache: { destroy: () => void } | undefined;
   editorAction: TTSEditorAction | undefined;
+  mobilePlaybackButton: MobilePlaybackButtonHost | undefined;
   detachedPlayerHost: DetachedPlayerHost | undefined;
   mediaSession: MediaSessionControls | undefined;
   private _playerSyncDisposer: (() => void) | undefined;
@@ -130,9 +132,14 @@ export default class TTSPlugin extends Plugin {
       this.player,
       this.settings,
       this.bridge,
-      this.audio,
     );
     this.editorAction.register();
+    this.mobilePlaybackButton = new MobilePlaybackButtonHost(
+      this.player,
+      this.audio,
+      this.bridge,
+      () => this.editorAction?.openMenu(),
+    );
     // media keys and the system media controls
     if ("mediaSession" in navigator) {
       this.mediaSession = new MediaSessionControls(
@@ -270,6 +277,7 @@ export default class TTSPlugin extends Plugin {
 
   onunload() {
     this.detachedPlayerHost?.destroy();
+    this.mobilePlaybackButton?.destroy();
     this.mediaSession?.destroy();
     this.editorAction?.destroy();
     this._playerSyncDisposer?.();

@@ -80,24 +80,6 @@
   transition: height 0.04s linear;
 }
 
-/* Mini visualizer for editor action button (5 bars) */
-.tts-editor-action-visualizer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 18px;
-  height: 18px;
-  gap: 1px;
-}
-
-.tts-editor-action-visualizer .tts-audio-visualizer-bar {
-  background-color: var(--icon-color);
-  border-radius: 2px;
-  width: 2px;
-  min-height: 2px;
-  transition: height 0.04s linear;
-}
-
 .tts-audio-status-error {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -413,6 +395,20 @@ details[open] .tts-error-details {
   gap: var(--size-2-3);
 }
 
+.tts-menu-error {
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
+  color: var(--text-error);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.tts-menu-error-detail {
+  margin-top: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
 /* Playback button group - fill width evenly */
 .tts-menu-playback-group {
   padding: var(--size-2-2);
@@ -546,4 +542,50 @@ details[open] .tts-error-details {
   font-size: var(--font-ui-medium);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Floating phone playback button */
+
+.tts-mobile-playback-button {
+  --icon-color: var(--text-normal);
+  --icon-size: var(--icon-l);
+  --icon-stroke: var(--icon-l-stroke-width);
+  position: fixed;
+  right: max(14px, var(--safe-area-inset-right, 0px));
+  bottom: calc(
+    var(--navbar-height, 52px) +
+      var(--navbar-bottom-offset, var(--safe-area-inset-bottom, 0px)) + 8px
+  );
+  z-index: var(--layer-status-bar, 15);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/*
+ * Without floating navigation, Obsidian doesn't draw the raised glass surface
+ * and the navbar height already includes the bottom inset.
+ */
+body:not(.is-floating-nav) .tts-mobile-playback-button {
+  bottom: calc(var(--navbar-height, 52px) + 10px);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.tts-mobile-playback-button.has-error {
+  --icon-color: var(--text-error);
+}
+
+/* Outranks Obsidian's .is-mobile.is-floating-nav .mod-raised border */
+body .tts-mobile-playback-button.mod-raised.has-error {
+  border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
+}
+
+.tts-mobile-playback-button > span {
+  display: flex;
+}
+
+.tts-mobile-playback-button .tts-audio-visualizer {
+  height: 20px;
 }
