@@ -530,9 +530,12 @@ details[open] .tts-error-details {
   font-variant-numeric: tabular-nums;
 }
 
-/* Mobile floating playback pill */
+/* Floating phone playback button */
 
-.tts-mobile-pill-host {
+.tts-mobile-playback-button {
+  --icon-color: var(--text-normal);
+  --icon-size: var(--icon-l);
+  --icon-stroke: var(--icon-l-stroke-width);
   position: fixed;
   right: max(14px, var(--safe-area-inset-right, 0px));
   bottom: calc(
@@ -540,151 +543,35 @@ details[open] .tts-error-details {
       var(--navbar-bottom-offset, var(--safe-area-inset-bottom, 0px)) + 8px
   );
   z-index: var(--layer-status-bar, 15);
-  pointer-events: none;
-}
-
-.tts-mobile-pill {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.22),
-    0 1px 3px rgba(0, 0, 0, 0.14);
-}
-
-.theme-dark .tts-mobile-pill {
-  background-color: var(--background-secondary);
-}
-
-.tts-mobile-pill.is-playing {
-  border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
-}
-
-.tts-mobile-pill.has-error {
-  border-color: var(--background-modifier-error);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
 }
 
 /*
- * Scoped to outrank Obsidian's button:not(.clickable-icon) defaults.
- * Each button is a 44px touch target. The toggle's fill is clipped to 32px.
+ * Without floating navigation, Obsidian doesn't draw the raised glass surface
+ * and the navbar height already includes the bottom inset.
  */
-.tts-mobile-pill .tts-mobile-pill-toggle,
-.tts-mobile-pill .tts-mobile-pill-toggle:hover,
-.tts-mobile-pill .tts-mobile-pill-toggle:active {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 6px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--interactive-accent) content-box;
-  color: var(--text-on-accent);
-  box-shadow: none;
-  cursor: pointer;
-  flex: 0 0 auto;
+body:not(.is-floating-nav) .tts-mobile-playback-button {
+  bottom: calc(var(--navbar-height, 52px) + 10px);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
 }
 
-.tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle,
-.tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle:hover {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
+.tts-mobile-playback-button.has-error {
+  --icon-color: var(--text-error);
 }
 
-.tts-mobile-pill .tts-mobile-pill-toggle .svg-icon {
-  --icon-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Outranks Obsidian's .is-mobile.is-floating-nav .mod-raised border */
+body .tts-mobile-playback-button.mod-raised.has-error {
+  border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
 }
 
-.tts-mobile-pill .tts-mobile-pill-status,
-.tts-mobile-pill .tts-mobile-pill-status:hover,
-.tts-mobile-pill .tts-mobile-pill-status:active {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  min-width: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-normal);
-  box-shadow: none;
-  cursor: pointer;
-}
-
-.tts-mobile-pill-visualizer {
+.tts-mobile-playback-button > span {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 2.5px;
+}
+
+.tts-mobile-playback-button .tts-audio-visualizer {
   height: 20px;
-}
-
-.tts-mobile-pill-visualizer .tts-audio-visualizer-bar {
-  background-color: var(--interactive-accent);
-  border-radius: 999px;
-  width: 2.5px;
-  min-height: 3px;
-  transition: height 0.04s linear;
-}
-
-.tts-mobile-pill-bars-paused {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 2.5px;
-  height: 18px;
-}
-
-.tts-mobile-pill-bar-static {
-  background-color: var(--text-faint);
-  border-radius: 999px;
-  width: 2.5px;
-  min-height: 3px;
-}
-
-.tts-mobile-pill-loading {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--interactive-accent);
-}
-
-.tts-mobile-pill-error {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-error);
-}
-
-.tts-mobile-pill .tts-mobile-pill-stop,
-.tts-mobile-pill .tts-mobile-pill-stop:hover,
-.tts-mobile-pill .tts-mobile-pill-stop:active {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-muted);
-  box-shadow: none;
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-.tts-mobile-pill .tts-mobile-pill-stop .svg-icon {
-  --icon-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
