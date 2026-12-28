@@ -536,8 +536,8 @@ details[open] .tts-error-details {
   position: fixed;
   right: max(14px, var(--safe-area-inset-right, 0px));
   bottom: calc(
-    var(--mobile-navbar-height, 48px) + var(--safe-area-inset-bottom, 0px) +
-      12px
+    var(--navbar-height, 52px) +
+      var(--navbar-bottom-offset, var(--safe-area-inset-bottom, 0px)) + 8px
   );
   z-index: var(--layer-status-bar, 15);
   pointer-events: none;
@@ -558,8 +558,12 @@ details[open] .tts-error-details {
     0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
+.theme-dark .tts-mobile-pill {
+  background-color: var(--background-secondary);
+}
+
 .tts-mobile-pill.is-playing {
-  border-color: rgba(var(--interactive-accent-rgb, 127, 109, 242), 0.45);
+  border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
 }
 
 .tts-mobile-pill.has-error {
