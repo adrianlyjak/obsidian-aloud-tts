@@ -226,7 +226,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   hume_ttsInstructions: undefined,
   // openai
   openai_apiKey: "",
-  openai_ttsModel: "gpt-4o-mini-tts",
+  openai_ttsModel: "gpt-realtime-2.1-mini",
   openai_ttsVoice: "shimmer",
   openai_ttsInstructions: undefined,
   // openaicompat
@@ -433,7 +433,9 @@ function migrateToVersion1(data: any): any {
     openai_apiKey: !isCustom
       ? data.OPENAI_API_KEY
       : DEFAULT_SETTINGS.openai_apiKey,
-    openai_ttsModel: !isCustom ? data.model : DEFAULT_SETTINGS.openai_ttsModel,
+    openai_ttsModel: isCustom
+      ? data.openai_ttsModel
+      : (data.model ?? data.openai_ttsModel),
     openai_ttsVoice: !isCustom
       ? data.ttsVoice
       : DEFAULT_SETTINGS.openai_ttsVoice,

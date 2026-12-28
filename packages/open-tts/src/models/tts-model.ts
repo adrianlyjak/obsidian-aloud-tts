@@ -110,6 +110,12 @@ export class TTSErrorInfo extends Error {
     if (this.httpErrorCode === undefined) {
       return true;
     }
+    if (
+      this.httpErrorCode === 429 &&
+      this.ttsErrorCode() === "insufficient_quota"
+    ) {
+      return false;
+    }
     return this.httpErrorCode === 429 || this.httpErrorCode >= 500;
   }
 

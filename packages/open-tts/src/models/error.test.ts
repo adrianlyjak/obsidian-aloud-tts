@@ -45,9 +45,22 @@ describe("TTSErrorInfo", () => {
       expect(error.isRetryable).toBe(true);
     });
 
-    it("should be retryable for 429 status", () => {
-      const error = new TTSErrorInfo("rate limited", undefined, 429);
-      expect(error.isRetryable).toBe(true);
+    it("should be retryable for 429 status unless quota is exhausted", () => {
+      const rateLimit = new TTSErrorInfo("rate limited", undefined, 429);
+      const outOfCredits = new TTSErrorInfo(
+        "OpenAI account is out of credits",
+        {
+          error: {
+            message: "You exceeded your current quota.",
+            type: "insufficient_quota",
+            code: "insufficient_quota",
+            param: null,
+          },
+        },
+        429,
+      );
+      expect(rateLimit.isRetryable).toBe(true);
+      expect(outOfCredits.isRetryable).toBe(false);
     });
 
     it("should be retryable for 5xx status codes", () => {
