@@ -51,6 +51,9 @@ export const TTSSettingsTabComponent: React.FC<{
   const [isActive, setActive] = React.useState(false);
   React.useEffect(() => {
     void store.migrateSettings();
+    if (store.refreshSecrets()) {
+      store.checkApiKey();
+    }
   }, [store]);
   const ProviderSettings = providerSettingsViews[store.settings.modelProvider];
   return (

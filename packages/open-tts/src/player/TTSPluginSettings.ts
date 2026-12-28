@@ -1,10 +1,38 @@
+import * as mobx from "mobx";
 import { action, observable } from "mobx";
-import { SettingsMigration, TTSModelOptions } from "../models/tts-model";
+import {
+  SecretField,
+  SettingsMigration,
+  TTSModelOptions,
+} from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
+import {
+  MissingSecret,
+  SecretStore,
+  formatMissingSecretMessage,
+  migrateToSecrets,
+  missingSecretsFor,
+  normalizeSecretNames,
+  providerSecretFields,
+  resolveSecrets,
+  safeGetSecret,
+  withoutSecretValues,
+} from "./secretSettings";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
+
+export type ProviderModelConfigs = GeminiModelConfig &
+  HumeModelConfig &
+  OpenAIModelConfig &
+  OpenAICompatModelConfig &
+  ElevenLabsModelConfig &
+  AzureModelConfig &
+  MinimaxModelConfig &
+  FishModelConfig &
+  InworldModelConfig &
+  PollyModelConfig;
 
 export type TTSPluginSettings = {
   modelProvider: ModelProvider;
@@ -18,16 +46,9 @@ export type TTSPluginSettings = {
   version: number;
   audioFolder: string;
   audioExportDestination: AudioExportDestination;
-} & (GeminiModelConfig &
-  HumeModelConfig &
-  OpenAIModelConfig &
-  OpenAICompatModelConfig &
-  ElevenLabsModelConfig &
-  AzureModelConfig &
-  MinimaxModelConfig &
-  FishModelConfig &
-  InworldModelConfig &
-  PollyModelConfig);
+  /** Names of secrets (e.g. in Obsidian's keychain) that hold each credential */
+  secretNames: Partial<Record<SecretField, string>>;
+} & ProviderModelConfigs;
 
 export interface InworldModelConfig {
   /** the API key to use */
@@ -209,6 +230,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   modelProvider: "openai",
   chunkType: "sentence",
   playbackSpeed: 1.0,
+  secretNames: {},
   cacheDurationMillis: 1000 * 60 * 60 * 24 * 7, // 7 days
   cacheType: "local",
   showPlayerView: "always-mobile",
@@ -281,6 +303,8 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
 
 export interface PluginSettingsStoreOptions {
   onSettingsMigrated?: (migration: SettingsMigration) => void;
+  /** Optional device secret store (e.g. Obsidian's SecretStorage). */
+  secrets?: SecretStore;
 }
 
 export function migrateProviderSettings(
@@ -311,6 +335,27 @@ export interface TTSPluginSettingsStore {
     settings: Partial<TTSPluginSettings>,
   ) => Promise<void>;
   setSpeed(speed: number): void;
+  /** Whether credentials are kept in a secret store rather than in saved data */
+  readonly usesSecretStore: boolean;
+  /** Named secrets that this device's secret store doesn't have */
+  missingSecrets: MissingSecret[];
+  /** Points a credential field at a named secret (or clears it with null/empty string) */
+  setSecretName(
+    provider: ModelProvider,
+    field: SecretField,
+    name: string | null,
+  ): Promise<void>;
+  /** Re-reads secret values from the device secret store; returns true if anything changed */
+  refreshSecrets(): boolean;
+  /** Missing secrets required by `provider` (defaults to the active provider) */
+  getMissingSecrets(provider?: ModelProvider): MissingSecret[];
+}
+
+function sameMissingSecrets(a: MissingSecret[], b: MissingSecret[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, i) => item.field === b[i].field && item.name === b[i].name)
+  );
 }
 
 export async function pluginSettingsStore(
@@ -318,17 +363,73 @@ export async function pluginSettingsStore(
   saveData: (data: unknown) => Promise<void>,
   options?: PluginSettingsStoreOptions,
 ): Promise<TTSPluginSettingsStore> {
+  const secrets = options?.secrets;
+  let loaded = parsePluginSettings(await loadData());
+  let needsInitialSave = false;
+  let missing: MissingSecret[] = [];
+  if (secrets) {
+    const migration = migrateToSecrets(loaded, secrets);
+    needsInitialSave = migration.needsSave;
+    const resolution = resolveSecrets(migration.settings, secrets);
+    loaded = resolution.settings;
+    missing = resolution.missing;
+  }
+  const persist = (settings: TTSPluginSettings): Promise<void> =>
+    saveData(secrets ? withoutSecretValues(settings) : settings);
   const store = observable(
     {
-      settings: parsePluginSettings(await loadData()),
+      settings: loaded,
+      usesSecretStore: !!secrets,
+      missingSecrets: missing,
       apiKeyValid: undefined,
       apiKeyError: undefined,
       setApiKeyValidity(valid?: boolean, error?: string) {
         this.apiKeyValid = valid;
         this.apiKeyError = error;
       },
+      refreshSecrets(): boolean {
+        if (!secrets) {
+          return false;
+        }
+        const { settings: resolved, missing: nextMissing } = resolveSecrets(
+          store.settings,
+          secrets,
+        );
+        let changed = !sameMissingSecrets(store.missingSecrets, nextMissing);
+        mobx.runInAction(() => {
+          for (const field of Object.keys(
+            store.settings.secretNames,
+          ) as SecretField[]) {
+            if (store.settings[field] !== resolved[field]) {
+              store.settings[field] = resolved[field];
+              changed = true;
+            }
+          }
+          if (!sameMissingSecrets(store.missingSecrets, nextMissing)) {
+            store.missingSecrets = nextMissing;
+          }
+        });
+        return changed;
+      },
+      getMissingSecrets(provider?: ModelProvider): MissingSecret[] {
+        return missingSecretsFor(
+          provider ?? store.settings.modelProvider,
+          store.missingSecrets,
+        );
+      },
       checkApiKey: debounce(async () => {
+        store.refreshSecrets();
         store.setApiKeyValidity(undefined, undefined);
+        const missingForProvider = store.getMissingSecrets(
+          store.settings.modelProvider,
+        );
+        if (missingForProvider.length > 0) {
+          store.setApiKeyValidity(
+            false,
+            formatMissingSecretMessage(missingForProvider[0].name),
+          );
+          return;
+        }
         const error = await REGISTRY[
           store.settings.modelProvider
         ].validateConnection(store.settings);
@@ -341,7 +442,7 @@ export async function pluginSettingsStore(
         if (migrations.length === 0) {
           return [];
         }
-        await saveData(store.settings);
+        await persist(store.settings);
         for (const migration of migrations) {
           if (migration.notice) {
             options?.onSettingsMigrated?.(migration);
@@ -352,19 +453,59 @@ export async function pluginSettingsStore(
       updateSettings: async (
         update: Partial<TTSPluginSettings>,
       ): Promise<void> => {
-        const model = REGISTRY[store.settings.modelProvider];
-        const optionsBefore = model.convertToOptions(store.settings);
         const providerBefore = store.settings.modelProvider;
+        const model = REGISTRY[providerBefore];
+        const optionsBefore = model.convertToOptions(store.settings);
+        const secretsBefore = providerSecretFields(providerBefore).map(
+          (field) => [store.settings[field], store.settings.secretNames[field]],
+        );
         Object.assign(store.settings, update);
-        const optionsAfter = model.convertToOptions(store.settings);
+        const providerAfter = store.settings.modelProvider;
+        const optionsAfter = REGISTRY[providerAfter].convertToOptions(
+          store.settings,
+        );
+        const secretsChanged =
+          providerBefore !== providerAfter ||
+          providerSecretFields(providerAfter).some(
+            (field, i) =>
+              store.settings[field] !== secretsBefore[i]?.[0] ||
+              store.settings.secretNames[field] !== secretsBefore[i]?.[1],
+          );
         if (
           optionsBefore.apiKey !== optionsAfter.apiKey ||
           optionsBefore.apiUri !== optionsAfter.apiUri ||
-          providerBefore !== store.settings.modelProvider
+          secretsChanged
         ) {
           await store.checkApiKey();
         }
-        await saveData(store.settings);
+        await persist(store.settings);
+      },
+      async setSecretName(
+        provider: ModelProvider,
+        field: SecretField,
+        name: string | null,
+      ) {
+        const secretNames = { ...store.settings.secretNames };
+        const trimmed = name?.trim() || null;
+        if (trimmed) {
+          secretNames[field] = trimmed;
+        } else {
+          delete secretNames[field];
+        }
+        const value =
+          trimmed && secrets ? safeGetSecret(secrets, trimmed) : null;
+        mobx.runInAction(() => {
+          store.missingSecrets = store.missingSecrets.filter(
+            (secret) => secret.field !== field,
+          );
+          if (trimmed && value === null) {
+            store.missingSecrets.push({ field, name: trimmed });
+          }
+        });
+        await store.updateModelSpecificSettings(provider, {
+          secretNames,
+          [field]: value ?? "",
+        });
       },
       async updateModelSpecificSettings(
         provider: ModelProvider,
@@ -389,11 +530,15 @@ export async function pluginSettingsStore(
       settings: observable,
       apiKeyValid: observable,
       apiKeyError: observable,
+      missingSecrets: observable,
       setApiKeyValidity: action,
       migrateSettings: action,
       updateSettings: action,
     },
   );
+  if (needsInitialSave) {
+    await persist(store.settings);
+  }
   await store.migrateSettings();
   store.checkApiKey();
   return store;
@@ -415,6 +560,7 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
   if (data.version < 2) {
     data = migrateToVersion2(data);
   }
+  data.secretNames = normalizeSecretNames(data.secretNames);
   return data;
 };
 

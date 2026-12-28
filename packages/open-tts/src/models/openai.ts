@@ -25,6 +25,7 @@ export {
 export const OPENAI_API_URL = "https://api.openai.com";
 // OpenAI / Compatible API implementation
 export const openAITextToSpeech: TTSModel = {
+  secretFields: ["openai_apiKey"],
   call: openAICallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.openai_apiKey) {

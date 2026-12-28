@@ -53,6 +53,7 @@ export type PollyVoice = {
 };
 
 export const pollyTextToSpeech: TTSModel = {
+  secretFields: ["polly_accessKeyId", "polly_secretAccessKey"],
   call: pollyCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.polly_accessKeyId || !settings.polly_secretAccessKey) {

@@ -12,6 +12,7 @@ import {
 export const ELEVENLABS_API_URL = "https://api.elevenlabs.io";
 
 export const elevenLabsTextToSpeech: TTSModel = {
+  secretFields: ["elevenlabs_apiKey"],
   call: elevenLabsCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.elevenlabs_apiKey) {

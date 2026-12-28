@@ -23,6 +23,7 @@ export interface FishVoice {
 }
 
 export const fishTextToSpeech: TTSModel = {
+  secretFields: ["fish_apiKey"],
   call: fishCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.fish_apiKey) {

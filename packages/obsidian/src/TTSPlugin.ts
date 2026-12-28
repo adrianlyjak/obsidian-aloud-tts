@@ -1,4 +1,5 @@
 import { TTSCodeMirror } from "./TTSCodemirror";
+import { obsidianSecretStore } from "./util/keychain";
 import { createPlayerSynchronizer } from "@open-tts/ui";
 
 import { MarkdownView, Notice, Plugin, addIcon } from "obsidian";
@@ -12,14 +13,21 @@ import { ChunkLoader } from "open-tts";
 import { createTTSActions } from "open-tts";
 import {
   MARKETING_NAME,
+  MissingSecret,
   ModelProvider,
   TTSPluginSettings,
   TTSPluginSettingsStore,
+  formatMissingSecretMessage,
   pluginSettingsStore,
 } from "open-tts";
 import { ObsidianBridge, ObsidianBridgeImpl } from "./ObsidianBridge";
 import { configurableAudioCache } from "./ObsidianPlayer";
-import { AudioTextContext, TTSModel, TTSModelOptions } from "open-tts";
+import {
+  AudioTextContext,
+  TTSErrorInfo,
+  TTSModel,
+  TTSModelOptions,
+} from "open-tts";
 import { TTSEditorAction } from "./TTSEditorAction";
 import { DetachedPlayerHost } from "./components/DetachedPlayer";
 import { MobilePlaybackButtonHost } from "./components/MobilePlaybackButton";
@@ -42,6 +50,7 @@ export default class TTSPlugin extends Plugin {
   detachedPlayerHost: DetachedPlayerHost | undefined;
   mediaSession: MediaSessionControls | undefined;
   private _playerSyncDisposer: (() => void) | undefined;
+  private _lastMissingSecretNotice: { name: string; at: number } | undefined;
 
   get player(): AudioStore {
     return this.system.audioStore;
@@ -286,11 +295,26 @@ export default class TTSPlugin extends Plugin {
     this.cache?.destroy();
   }
 
+  private notifyMissingSecret(missing: MissingSecret): void {
+    const now = Date.now();
+    if (
+      this._lastMissingSecretNotice?.name === missing.name &&
+      now - this._lastMissingSecretNotice.at < 2000
+    ) {
+      return;
+    }
+    this._lastMissingSecretNotice = { name: missing.name, at: now };
+    new Notice(
+      `${MARKETING_NAME}: ${formatMissingSecretMessage(missing.name)}`,
+    );
+  }
+
   async loadSettings() {
     this.settings = await pluginSettingsStore(
       () => this.loadData(),
       (data) => this.saveData(data),
       {
+        secrets: obsidianSecretStore(this.app),
         onSettingsMigrated: (migration) => {
           if (migration.notice) {
             new Notice(`${MARKETING_NAME}: ${migration.notice}`);
@@ -308,8 +332,16 @@ export default class TTSPlugin extends Plugin {
       audioStore: (sys) => loadAudioStore({ system: sys }),
       storage: () => cache,
       ttsModel: (system) =>
-        ProxiedTTSModel(system.settings, (provider) => {
-          void this.settings.migrateSettings(provider);
+        ProxiedTTSModel(system.settings, {
+          onBeforeConvert: (provider) => {
+            this.settings.refreshSecrets();
+            void this.settings.migrateSettings(provider);
+          },
+          getMissingSecret: (provider) =>
+            this.settings.getMissingSecrets(provider)[0],
+          onMissingSecret: (missing) => {
+            this.notifyMissingSecret(missing);
+          },
         }),
       chunkLoader: (system) => new ChunkLoader({ system }),
       config: () => ({
@@ -320,9 +352,15 @@ export default class TTSPlugin extends Plugin {
   }
 }
 
+export interface ProxiedTTSModelHooks {
+  onBeforeConvert?: (provider: ModelProvider) => void;
+  getMissingSecret?: (provider: ModelProvider) => MissingSecret | undefined;
+  onMissingSecret?: (missing: MissingSecret) => void;
+}
+
 export function ProxiedTTSModel(
   settings: TTSPluginSettings,
-  onBeforeConvert?: (provider: ModelProvider) => void,
+  hooks?: ProxiedTTSModelHooks,
 ): TTSModel {
   const getModel = (provider = settings.modelProvider) => {
     return REGISTRY[provider];
@@ -335,6 +373,26 @@ export function ProxiedTTSModel(
       context?: AudioTextContext,
       signal?: AbortSignal,
     ) => {
+      const provider = options.provider ?? settings.modelProvider;
+      const missing = hooks?.getMissingSecret?.(provider);
+      if (missing) {
+        hooks?.onMissingSecret?.(missing);
+        const message = formatMissingSecretMessage(missing.name);
+        return Promise.reject(
+          new TTSErrorInfo(
+            "missing keychain secret",
+            {
+              error: {
+                message,
+                type: "missing_secret",
+                code: "missing_secret",
+                param: null,
+              },
+            },
+            400,
+          ),
+        );
+      }
       return getModel(options.provider).call(
         text,
         options,
@@ -344,10 +402,14 @@ export function ProxiedTTSModel(
       );
     },
     validateConnection: (settings: TTSPluginSettings) => {
+      const missing = hooks?.getMissingSecret?.(settings.modelProvider);
+      if (missing) {
+        return Promise.resolve(formatMissingSecretMessage(missing.name));
+      }
       return getModel(settings.modelProvider).validateConnection(settings);
     },
     convertToOptions: (settings: TTSPluginSettings) => {
-      onBeforeConvert?.(settings.modelProvider);
+      hooks?.onBeforeConvert?.(settings.modelProvider);
       return {
         ...getModel(settings.modelProvider).convertToOptions(settings),
         provider: settings.modelProvider,

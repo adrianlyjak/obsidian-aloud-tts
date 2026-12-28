@@ -2,6 +2,7 @@ import { openAICompatCallTextToSpeech } from "./openai";
 import type { TTSModel, TTSModelOptions } from "./tts-model";
 
 export const openAILikeTextToSpeech: TTSModel = {
+  secretFields: ["openaicompat_apiKey"],
   call: openAICompatCallTextToSpeech,
   validateConnection: async () => undefined,
   convertToOptions: (settings): TTSModelOptions => {

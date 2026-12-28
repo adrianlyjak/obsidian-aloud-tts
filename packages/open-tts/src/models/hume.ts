@@ -14,6 +14,7 @@ import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 export const HUME_API_URL = "https://api.hume.ai";
 
 export const humeTextToSpeech: TTSModel = {
+  secretFields: ["hume_apiKey"],
   call: humeCallTextToSpeech,
   validateConnection: async (settings) => {
     if (!settings.hume_apiKey) {
