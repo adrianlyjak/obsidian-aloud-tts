@@ -1,5 +1,10 @@
 import React from "react";
-import { TTSPluginSettingsStore } from "open-tts";
+import {
+  DEFAULT_GEMINI_MODELS,
+  TTSPluginSettingsStore,
+  getVisibleModelOptions,
+  isModelRetired,
+} from "open-tts";
 import { observer } from "mobx-react-lite";
 import { ApiKeyComponent } from "../api-key-component";
 import { OptionSelectSetting, TextareaSetting } from "../setting-components";
@@ -30,28 +35,45 @@ const GeminiApiKeyComponent: React.FC<{
   );
 });
 
-const DEFAULT_GEMINI_MODELS = [
-  {
-    label: "Gemini 3.8 Flash-Lite Text-to-Speech",
-    value: "gemini-3.8-flash-lite-tts",
-  },
-  {
-    label: "Gemini 3.8 Flash Text-to-Speech",
-    value: "gemini-3.8-flash-tts",
-  },
-] as const;
-
 const GeminiModelComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
+  const now = Date.now();
+  const selectedValue = store.settings.gemini_ttsModel;
+  const selectedModel = DEFAULT_GEMINI_MODELS.find(
+    ({ value }) => value === selectedValue,
+  );
+  const isRetired = isModelRetired(selectedModel?.retiresOn, now);
+  const isRetiring = Boolean(selectedModel?.retiresOn) && !isRetired;
+  const replacementModel = selectedModel?.replacement
+    ? DEFAULT_GEMINI_MODELS.find(
+        ({ value }) => value === selectedModel.replacement,
+      )
+    : undefined;
+  const replacementName =
+    replacementModel?.label ??
+    selectedModel?.replacement ??
+    "Gemini 3.8 Flash-Lite Text-to-Speech";
+
+  let description = "The Gemini TTS model to use.";
+  if (isRetired) {
+    description = `This model has been retired by Google. Switch to ${replacementName}.`;
+  } else if (isRetiring) {
+    description = `This model is being retired by Google. Switch to ${replacementName}.`;
+  }
+
   return (
     <OptionSelectSetting
       name="Model"
-      description="The Gemini TTS model to use."
+      description={description}
       store={store}
       provider="gemini"
       fieldName="gemini_ttsModel"
-      options={DEFAULT_GEMINI_MODELS}
+      options={getVisibleModelOptions(
+        DEFAULT_GEMINI_MODELS,
+        selectedValue,
+        now,
+      )}
     />
   );
 });

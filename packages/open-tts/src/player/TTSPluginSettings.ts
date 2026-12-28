@@ -2,7 +2,7 @@ import { action, observable } from "mobx";
 import { TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
-import { GEMINI_FLASH_LITE_TTS, migrateGeminiModel } from "../models/gemini";
+import { GEMINI_FLASH_LITE_TTS } from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
@@ -206,6 +206,8 @@ export const modelProviders = [
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 
+const LEGACY_GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
 export const DEFAULT_SETTINGS: TTSPluginSettings = {
   modelProvider: "openai",
   chunkType: "sentence",
@@ -362,22 +364,30 @@ export async function pluginSettingsStore(
 }
 
 const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
+  if (!toParse) {
+    return { ...DEFAULT_SETTINGS };
+  }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let data = toParse as any;
-  data = toParse
-    ? {
-        ...DEFAULT_SETTINGS,
-        version: data.version || 0,
-        ...data,
-      }
-    : { ...DEFAULT_SETTINGS };
+  const raw = toParse as any;
+  const defaultGeminiModel =
+    raw.gemini_apiKey && !raw.gemini_ttsModel
+      ? LEGACY_GEMINI_TTS_MODEL
+      : DEFAULT_SETTINGS.gemini_ttsModel;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let data: any = {
+    ...DEFAULT_SETTINGS,
+    version: raw.version || 0,
+    ...raw,
+    // Do not switch a saved installation with a Gemini key implicitly.
+    gemini_ttsModel: raw.gemini_ttsModel || defaultGeminiModel,
+  };
   if (data.version < 1) {
     data = migrateToVersion1(data);
   }
   if (data.version < 2) {
     data = migrateToVersion2(data);
   }
-  data.gemini_ttsModel = migrateGeminiModel(data.gemini_ttsModel);
   return data;
 };
 

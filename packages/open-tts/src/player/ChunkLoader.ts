@@ -19,6 +19,7 @@ export class ChunkLoader {
   private localCache: CachedAudio[] = [];
   private backgroundRequestProcessor: IntervalDaemon;
   private garbageCollector: IntervalDaemon;
+  private abortController = new AbortController();
 
   constructor({ system }: { system: AudioSystem }) {
     this.system = system;
@@ -99,6 +100,7 @@ export class ChunkLoader {
   }
 
   destroy(): void {
+    this.abortController.abort();
     this.backgroundRequestProcessor.stop();
     this.garbageCollector.stop();
     // Clear caches and queue on destroy
@@ -144,10 +146,12 @@ export class ChunkLoader {
     const itemOptions: TTSModelOptions = item.options;
 
     this.backgroundActiveCount += 1; // Increment active *requests* count by 1
-    this.load(item.text, itemOptions, item.context).finally(() => {
-      this.backgroundActiveCount -= 1;
-      this.processBackgroundQueue(); // Check for more work
-    });
+    this.load(item.text, itemOptions, item.context)
+      .catch(() => {})
+      .finally(() => {
+        this.backgroundActiveCount -= 1;
+        this.processBackgroundQueue(); // Check for more work
+      });
 
     return true; // Keep processor running if queue might still have items or requests are active
   }
@@ -166,9 +170,19 @@ export class ChunkLoader {
     maxAttempts: number = 3,
     context: AudioTextContext = {},
   ): Promise<AudioData> {
+    const signal = this.abortController.signal;
+    if (signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
     try {
-      return await this.loadTrack(track, options, context);
+      return await this.loadTrack(track, options, context, signal);
     } catch (ex) {
+      if (
+        signal.aborted ||
+        (ex instanceof DOMException && ex.name === "AbortError")
+      ) {
+        throw ex;
+      }
       console.warn("error loading track", ex);
       const errorInfo = ex instanceof TTSErrorInfo ? ex : undefined;
       const canRetry =
@@ -176,9 +190,7 @@ export class ChunkLoader {
       if (!canRetry) {
         throw ex;
       } else {
-        await new Promise((resolve) =>
-          setTimeout(resolve, 250 * Math.pow(2, attempt)),
-        );
+        await delayWithAbort(250 * Math.pow(2, attempt), signal);
         return await this.tryLoadTrack(
           track,
           options,
@@ -195,6 +207,7 @@ export class ChunkLoader {
     text: string,
     options: TTSModelOptions,
     context: AudioTextContext = {},
+    signal?: AbortSignal,
   ): Promise<AudioData> {
     // Check cache for mp3 (the playable format we store)
     const cached = await this.system.storage.getAudio(text, options, "mp3");
@@ -208,6 +221,7 @@ export class ChunkLoader {
       options,
       this.system.settings,
       context,
+      signal,
     );
     const playable = await convertToPlayableFormat(audio);
 
@@ -219,6 +233,23 @@ export class ChunkLoader {
 }
 
 // --- Helper Interfaces and Functions ---
+function delayWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new DOMException("Aborted", "AbortError"));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 interface IntervalDaemon {
   stop: () => IntervalDaemon;
   startIfNot: () => IntervalDaemon;

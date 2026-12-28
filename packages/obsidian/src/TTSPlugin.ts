@@ -301,9 +301,9 @@ export default class TTSPlugin extends Plugin {
   }
 }
 
-function ProxiedTTSModel(settings: TTSPluginSettings): TTSModel {
-  const getModel = () => {
-    return REGISTRY[settings.modelProvider];
+export function ProxiedTTSModel(settings: TTSPluginSettings): TTSModel {
+  const getModel = (provider = settings.modelProvider) => {
+    return REGISTRY[provider];
   };
   return {
     call: (
@@ -313,13 +313,22 @@ function ProxiedTTSModel(settings: TTSPluginSettings): TTSModel {
       context?: AudioTextContext,
       signal?: AbortSignal,
     ) => {
-      return getModel().call(text, options, settings, context, signal);
+      return getModel(options.provider).call(
+        text,
+        options,
+        settings,
+        context,
+        signal,
+      );
     },
     validateConnection: (settings: TTSPluginSettings) => {
-      return getModel().validateConnection(settings);
+      return getModel(settings.modelProvider).validateConnection(settings);
     },
     convertToOptions: (settings: TTSPluginSettings) => {
-      return getModel().convertToOptions(settings);
+      return {
+        ...getModel(settings.modelProvider).convertToOptions(settings),
+        provider: settings.modelProvider,
+      };
     },
   };
 }

@@ -18,7 +18,36 @@ describe("pluginSettingsStore", () => {
     const store = await pluginSettingsStore(loadData, saveData);
 
     expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(store.settings.gemini_ttsModel).toBe("gemini-3.8-flash-lite-tts");
   });
+
+  it.each([
+    [{}, "gemini-3.8-flash-lite-tts"],
+    [{ gemini_apiKey: "" }, "gemini-3.8-flash-lite-tts"],
+    [
+      { gemini_apiKey: "", gemini_ttsModel: "gemini-2.5-pro-preview-tts" },
+      "gemini-2.5-pro-preview-tts",
+    ],
+    [
+      { gemini_ttsModel: "gemini-3.1-flash-tts-preview" },
+      "gemini-3.1-flash-tts-preview",
+    ],
+    [{ gemini_apiKey: "AIza-saved" }, "gemini-2.5-flash-preview-tts"],
+    [
+      { gemini_apiKey: "AIza-saved", gemini_ttsModel: "gemini-3.8-flash-tts" },
+      "gemini-3.8-flash-tts",
+    ],
+  ])(
+    "resolves Gemini model on saved installation %j to %s",
+    async (saved, expectedModel) => {
+      const store = await pluginSettingsStore(
+        async () => ({ version: 2, ...saved }),
+        async () => {},
+      );
+
+      expect(store.settings.gemini_ttsModel).toBe(expectedModel);
+    },
+  );
 
   it("should migrate data (no base url) from version 0 format", async () => {
     const baseData = {

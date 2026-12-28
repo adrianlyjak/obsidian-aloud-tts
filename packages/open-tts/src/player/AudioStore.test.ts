@@ -6,10 +6,12 @@ import { AudioStore, loadAudioStore } from "./AudioStore";
 import { TTSModel, TTSModelOptions } from "../models/tts-model";
 import { DEFAULT_SETTINGS, TTSPluginSettings } from "./TTSPluginSettings";
 import { ActiveAudioText } from "./ActiveAudioText";
-import { createAudioSystem } from "./AudioSystem";
+import { AudioSystem, createAudioSystem } from "./AudioSystem";
 import { AudioTextOptions } from "./AudioTextChunk";
 import { ChunkLoader } from "./ChunkLoader";
 import { FakeAudioSink, createTestModel } from "../test-utils";
+import { GEMINI_RETIREMENT_DATE, geminiTextToSpeech } from "../models/gemini";
+import { TTSErrorInfo } from "../models/tts-model";
 
 vi.mock("obsidian", () => ({
   requestUrl: vi.fn(),
@@ -666,6 +668,172 @@ describe("AudioStore", () => {
       expect(tracks[2].end).toEqual(start + (a + c).length - startOfA.length);
     });
   });
+
+  describe("exportAudio", () => {
+    const makePcm = (): ArrayBuffer =>
+      Int16Array.from({ length: 1152 }, (_, i) =>
+        Math.round(Math.sin((2 * Math.PI * 440 * i) / 24000) * 16000),
+      ).buffer;
+
+    const makeAudioData = (format: "pcm" | "wav") => {
+      const pcm = makePcm();
+      if (format === "pcm") {
+        return {
+          data: pcm,
+          format: "pcm" as const,
+          pcmMetadata: {
+            sampleRate: 24000,
+            channels: 1,
+            bitDepth: 16 as const,
+          },
+        };
+      }
+      const wav = new ArrayBuffer(44 + pcm.byteLength);
+      const view = new DataView(wav);
+      const write = (off: number, s: string) =>
+        [...s].forEach((c, i) => view.setUint8(off + i, c.charCodeAt(0)));
+      write(0, "RIFF");
+      view.setUint32(4, 36 + pcm.byteLength, true);
+      write(8, "WAVE");
+      write(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 24000, true);
+      view.setUint32(28, 48000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      write(36, "data");
+      view.setUint32(40, pcm.byteLength, true);
+      new Uint8Array(wav, 44).set(new Uint8Array(pcm));
+      return { data: wav, format: "wav" as const };
+    };
+
+    const isMp3 = (buffer: ArrayBuffer): boolean => {
+      const b = new Uint8Array(buffer);
+      return (
+        b.length >= 3 &&
+        ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) ||
+          (b[0] === 0xff && (b[1] & 0xe0) === 0xe0))
+      );
+    };
+
+    const longText = `${"Sentence one. ".repeat(200)} ${"Sentence two. ".repeat(200)}`;
+
+    test.each([
+      ["pcm", "single-chunk", "Short text.", false],
+      ["wav", "single-chunk", "Short text.", false],
+      ["pcm", "multi-chunk", longText, true],
+      ["wav", "multi-chunk", longText, true],
+    ] as const)(
+      "converts %s audio to MP3 on %s export",
+      async (format, _label, text, expectMultiChunk) => {
+        const tts = vi.mockObject(createTestModel());
+        tts.call.mockImplementation(async () => makeAudioData(format));
+        const seenBuffers: ArrayBuffer[] = [];
+        const sink = new FakeAudioSink({
+          decodeAudioData: async (ab) => {
+            seenBuffers.push(ab);
+            return {
+              length: 1152,
+              sampleRate: 24000,
+              numberOfChannels: 1,
+              duration: 1152 / 24000,
+              getChannelData: () => new Float32Array(1152),
+            } as unknown as DecodedAudioData;
+          },
+        });
+
+        store.destroy();
+        store = createStore({ textToSpeech: tts, audioSink: sink });
+        const exported = await store.exportAudio(text);
+
+        expect(isMp3(exported)).toBe(true);
+        if (expectMultiChunk) {
+          expect(tts.call.mock.calls.length).toBeGreaterThan(1);
+          expect(seenBuffers).toHaveLength(tts.call.mock.calls.length);
+          expect(seenBuffers.every(isMp3)).toBe(true);
+        } else {
+          expect(tts.call).toHaveBeenCalledTimes(1);
+        }
+      },
+    );
+  });
+
+  describe("ChunkLoader cancellation and retirement caching", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("passes AbortSignal to ttsModel.call and aborts on destroy", async () => {
+      let receivedSignal: AbortSignal | undefined;
+      const tts = vi.mockObject(createTestModel());
+      tts.call.mockImplementation((_t, _o, _s, _c, signal) => {
+        receivedSignal = signal;
+        return new Promise((_res, rej) => {
+          signal?.addEventListener("abort", () =>
+            rej(new DOMException("Aborted", "AbortError")),
+          );
+        });
+      });
+
+      const system = createSystem({ textToSpeech: tts });
+      store.destroy();
+      store = system.audioStore;
+      const pending = system.chunkLoader.load("Hello", {
+        model: "gemini-3.8-flash-lite-tts",
+      });
+      await waitForPassing(async () => expect(receivedSignal).toBeDefined());
+      expect(receivedSignal?.aborted).toBe(false);
+
+      system.chunkLoader.destroy();
+      expect(receivedSignal?.aborted).toBe(true);
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(tts.call).toHaveBeenCalledTimes(1);
+    });
+
+    test("serves cached audio after Gemini retirement cutoff and fails uncached without retries", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.parse(`${GEMINI_RETIREMENT_DATE}T00:00:00Z`));
+      const storage = memoryStorage();
+      const ttsSettings: TTSPluginSettings = {
+        ...DEFAULT_SETTINGS,
+        modelProvider: "gemini",
+        gemini_apiKey: "AIza-test",
+        gemini_ttsModel: "gemini-2.5-flash-preview-tts",
+      };
+      const options = geminiTextToSpeech.convertToOptions(ttsSettings);
+      await storage.saveAudio("Cached sentence.", options, {
+        data: new ArrayBuffer(16),
+        format: "mp3",
+      });
+
+      const callSpy = vi.spyOn(geminiTextToSpeech, "call");
+      const system = createSystem({
+        storage,
+        textToSpeech: geminiTextToSpeech,
+        ttsSettings,
+      });
+      store.destroy();
+      store = system.audioStore;
+      try {
+        const hit = await system.chunkLoader.load("Cached sentence.", options);
+        expect(hit.data.byteLength).toBe(16);
+        expect(callSpy).not.toHaveBeenCalled();
+
+        const missError = await system.chunkLoader
+          .load("Uncached sentence.", options)
+          .catch((e) => e);
+        expect(missError).toBeInstanceOf(TTSErrorInfo);
+        expect(missError.httpErrorCode).toBe(410);
+        expect(missError.ttsErrorCode()).toBe("model_retired");
+        expect(callSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        callSpy.mockRestore();
+        system.chunkLoader.destroy();
+      }
+    });
+  });
 });
 
 interface MaybeStoreDependencies {
@@ -674,13 +842,13 @@ interface MaybeStoreDependencies {
   audioSink?: AudioSink;
   ttsSettings?: TTSPluginSettings;
 }
-function createStore({
+function createSystem({
   storage = memoryStorage(),
   audioSink = new FakeAudioSink(),
   textToSpeech = createTestModel(),
   ttsSettings = DEFAULT_SETTINGS,
-}: MaybeStoreDependencies = {}): AudioStore {
-  const system = createAudioSystem({
+}: MaybeStoreDependencies = {}): AudioSystem {
+  return createAudioSystem({
     storage: () => storage,
     audioSink: () => audioSink,
     ttsModel: () => textToSpeech,
@@ -695,7 +863,10 @@ function createStore({
     },
     chunkLoader: (sys) => new ChunkLoader({ system: sys }),
   });
-  return system.audioStore;
+}
+
+function createStore(deps?: MaybeStoreDependencies): AudioStore {
+  return createSystem(deps).audioStore;
 }
 
 async function waitForPassing(

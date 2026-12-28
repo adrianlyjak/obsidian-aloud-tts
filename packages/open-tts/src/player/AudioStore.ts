@@ -8,8 +8,10 @@ import {
 import { AudioSystem } from "./AudioSystem";
 import { AudioText, AudioTextOptions } from "./AudioTextChunk";
 import { splitTextForExport } from "../util/misc";
-import { concatenateMp3Buffers } from "../util/audioProcessing";
-// AudioData is returned from provider calls, but exportAudio concatenates raw bytes
+import {
+  concatenateMp3Buffers,
+  convertToPlayableFormat,
+} from "../util/audioProcessing";
 
 /** Progress of an in-flight export, reported per text chunk. */
 export interface ExportProgress {
@@ -143,9 +145,10 @@ class AudioStoreImpl implements AudioStore {
           undefined,
           signal,
         );
+        throwIfAborted();
+        const playable = await convertToPlayableFormat(audio);
         setProgress({ completed: 1, total: 1 });
-        // export remains mp3 for now; if not mp3, we could convert later
-        return audio.data;
+        return playable.data;
       }
 
       // Split text into chunks with context that respect sentence boundaries
@@ -164,7 +167,9 @@ class AudioStoreImpl implements AudioStore {
           chunk.context,
           signal,
         );
-        decodedAudios.push(audio.data);
+        throwIfAborted();
+        const playable = await convertToPlayableFormat(audio);
+        decodedAudios.push(playable.data);
         setProgress({
           completed: decodedAudios.length,
           total: renderable.length,

@@ -1,5 +1,6 @@
 import { Content, GenerateContentResponse, GoogleGenAI } from "@google/genai";
 import { base64ToArrayBuffer } from "../util/misc";
+import { createModelRetiredError, isModelRetired } from "./retirement";
 import {
   AudioTextContext,
   ErrorMessage,
@@ -13,19 +14,69 @@ import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 
 export const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
 
+export const GEMINI_RETIREMENT_DATE = "2027-01-30";
 export const GEMINI_FLASH_LITE_TTS = "gemini-3.8-flash-lite-tts";
-const GEMINI_FLASH_TTS = "gemini-3.8-flash-tts";
+export const GEMINI_FLASH_TTS = "gemini-3.8-flash-tts";
 
-export function migrateGeminiModel(model: string): string {
-  switch (model) {
-    case "gemini-2.5-flash-preview-tts":
-    case "gemini-3.1-flash-tts-preview":
-      return GEMINI_FLASH_LITE_TTS;
-    case "gemini-2.5-pro-preview-tts":
-      return GEMINI_FLASH_TTS;
-    default:
-      return model;
-  }
+export interface GeminiModel {
+  label: string;
+  value: string;
+  retiresOn?: string;
+  replacement?: string;
+  hidden?: boolean;
+  transport: "interactions" | "generateContent";
+}
+
+export const DEFAULT_GEMINI_MODELS: readonly GeminiModel[] = [
+  {
+    label: "Gemini 3.8 Flash-Lite Text-to-Speech",
+    value: GEMINI_FLASH_LITE_TTS,
+    transport: "interactions",
+  },
+  {
+    label: "Gemini 3.8 Flash Text-to-Speech",
+    value: GEMINI_FLASH_TTS,
+    transport: "interactions",
+  },
+  {
+    label: "Gemini 2.5 Flash Preview Text-to-Speech",
+    value: "gemini-2.5-flash-preview-tts",
+    retiresOn: GEMINI_RETIREMENT_DATE,
+    replacement: GEMINI_FLASH_LITE_TTS,
+    transport: "generateContent",
+  },
+  {
+    label: "Gemini 2.5 Pro Preview Text-to-Speech",
+    value: "gemini-2.5-pro-preview-tts",
+    retiresOn: GEMINI_RETIREMENT_DATE,
+    replacement: GEMINI_FLASH_TTS,
+    transport: "generateContent",
+  },
+  {
+    label: "Gemini 3.1 Flash Preview Text-to-Speech",
+    value: "gemini-3.1-flash-tts-preview",
+    retiresOn: GEMINI_RETIREMENT_DATE,
+    replacement: GEMINI_FLASH_LITE_TTS,
+    hidden: true,
+    transport: "generateContent",
+  },
+] as const;
+
+function geminiRetiredError(model: string, replacement: string): TTSErrorInfo {
+  return createModelRetiredError(
+    `Gemini retired ${model}. Choose ${replacement} in settings.`,
+  );
+}
+
+function geminiUnavailableError(
+  model: string,
+  replacement: string,
+): TTSErrorInfo {
+  return createModelRetiredError(
+    `Gemini model ${model} is unavailable. Choose ${replacement} in settings.`,
+    "model_unavailable",
+    404,
+  );
 }
 
 export const geminiTextToSpeech: TTSModel = {
@@ -41,7 +92,7 @@ export const geminiTextToSpeech: TTSModel = {
       apiKey: settings.gemini_apiKey,
       voice: settings.gemini_ttsVoice,
       instructions: settings.gemini_ttsInstructions,
-      model: migrateGeminiModel(settings.gemini_ttsModel),
+      model: settings.gemini_ttsModel,
     };
   },
 };
@@ -157,8 +208,20 @@ export async function geminiCallTextToSpeech(
   context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
-  const model = migrateGeminiModel(options.model ?? GEMINI_FLASH_LITE_TTS);
-  if (!model.startsWith("gemini-2.5-")) {
+  const model = options.model || GEMINI_FLASH_LITE_TTS;
+  const modelEntry = DEFAULT_GEMINI_MODELS.find(
+    (entry) => entry.value === model,
+  );
+  const replacement = modelEntry?.replacement ?? GEMINI_FLASH_LITE_TTS;
+
+  if (modelEntry?.retiresOn && isModelRetired(modelEntry.retiresOn)) {
+    throw geminiRetiredError(model, replacement);
+  }
+
+  const useLegacyGenerateContent =
+    modelEntry?.transport === "generateContent" ||
+    (!modelEntry && model.startsWith("gemini-2.5-"));
+  if (!useLegacyGenerateContent) {
     return generateSpeechInteraction(text, model, options, signal);
   }
 
@@ -185,7 +248,18 @@ export async function geminiCallTextToSpeech(
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    throw mapGenAIError(error);
+    const mapped = mapGenAIError(error);
+    if (
+      modelEntry?.retiresOn &&
+      (mapped.httpErrorCode === 404 ||
+        mapped.status === "NOT_FOUND" ||
+        mapped.errorDetails?.error?.type === "NOT_FOUND")
+    ) {
+      throw isModelRetired(modelEntry.retiresOn)
+        ? geminiRetiredError(model, replacement)
+        : geminiUnavailableError(model, replacement);
+    }
+    throw mapped;
   }
   const res = response.candidates?.[0]?.content?.parts?.[0];
   const generation = res?.inlineData?.data;

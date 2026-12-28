@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import TTSPlugin from "./TTSPlugin";
+import { REGISTRY } from "open-tts";
+import TTSPlugin, { ProxiedTTSModel } from "./TTSPlugin";
 
 // Mock all the heavy dependencies
 vi.mock("./TTSCodemirror", () => ({
@@ -26,7 +27,23 @@ vi.mock("open-tts", () => ({
   MARKETING_NAME: "TestTTS",
   MARKETING_NAME_LONG: "Test TTS Plugin",
   REGISTRY: {
-    openai: {},
+    openai: {
+      call: vi.fn(),
+      validateConnection: vi.fn(),
+      convertToOptions: vi.fn((settings: any) => ({
+        apiKey: settings.openai_apiKey,
+        model: settings.openai_ttsModel,
+      })),
+    },
+    openaicompat: {
+      call: vi.fn(),
+      validateConnection: vi.fn(),
+      convertToOptions: vi.fn((settings: any) => ({
+        apiKey: settings.openaicompat_apiKey,
+        apiUri: settings.openaicompat_apiBase,
+        model: settings.openaicompat_ttsModel,
+      })),
+    },
   },
 }));
 
@@ -163,5 +180,34 @@ describe("TTSPlugin", () => {
     expect(plugin.settings).toBeUndefined(); // Not initialized yet
     expect(plugin.system).toBeUndefined(); // Not initialized yet
     expect(plugin.bridge).toBeUndefined(); // Not initialized yet
+  });
+
+  it("pins the provider on convertToOptions so a provider switch never sends old keys to a new provider", async () => {
+    vi.clearAllMocks();
+    const settings: any = {
+      modelProvider: "openai",
+      openai_apiKey: "sk-openai-secret",
+      openai_ttsModel: "gpt-4o-mini-tts",
+      openaicompat_apiKey: "compat-key",
+      openaicompat_apiBase: "https://custom.example.com",
+      openaicompat_ttsModel: "tts-1",
+    };
+
+    const proxy = ProxiedTTSModel(settings);
+    const queuedOptions = proxy.convertToOptions(settings);
+    expect(queuedOptions.provider).toBe("openai");
+
+    // Simulate switching providers before a queued chunk or retry dispatches
+    settings.modelProvider = "openaicompat";
+    await proxy.call("Hello", queuedOptions, settings);
+
+    expect(REGISTRY.openai.call).toHaveBeenCalledWith(
+      "Hello",
+      queuedOptions,
+      settings,
+      undefined,
+      undefined,
+    );
+    expect(REGISTRY.openaicompat.call).not.toHaveBeenCalled();
   });
 });
