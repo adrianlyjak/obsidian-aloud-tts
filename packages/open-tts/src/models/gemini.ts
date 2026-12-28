@@ -2,6 +2,7 @@ import { Content, GenerateContentResponse, GoogleGenAI } from "@google/genai";
 import { base64ToArrayBuffer } from "../util/misc";
 import {
   AudioTextContext,
+  ErrorMessage,
   REQUIRE_API_KEY,
   TTSErrorInfo,
   type TTSModel,
@@ -157,7 +158,7 @@ export async function geminiCallTextToSpeech(
   signal?: AbortSignal,
 ): Promise<AudioData> {
   const model = migrateGeminiModel(options.model ?? GEMINI_FLASH_LITE_TTS);
-  if (model === GEMINI_FLASH_LITE_TTS || model === GEMINI_FLASH_TTS) {
+  if (!model.startsWith("gemini-2.5-")) {
     return generateSpeechInteraction(text, model, options, signal);
   }
 
@@ -218,11 +219,10 @@ async function generateSpeechInteraction(
   options: TTSModelOptions,
   signal?: AbortSignal,
 ): Promise<AudioData> {
-  // The pinned GenAI SDK predates the Interactions API. Use the documented
-  // REST schema without changing the SDK used by the legacy Gemini path.
   const style = options.instructions?.trim();
   const response = await fetch(`${GEMINI_API_URL}/v1beta/interactions`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": options.apiKey ?? "",
@@ -253,11 +253,32 @@ async function generateSpeechInteraction(
   });
 
   if (!response.ok) {
-    const error = new Error(
-      `got status: ${response.status} . ${await response.text()}`,
-    );
-    error.name = "ClientError";
-    throw mapGenAIError(error);
+    let errorDetails: ErrorMessage | undefined;
+    let status = `HTTP ${response.status} error`;
+    try {
+      const parsed = (await response.json()) as {
+        error?: {
+          message?: string;
+          status?: string;
+          code?: string | number;
+          details?: unknown;
+        };
+      };
+      if (parsed?.error) {
+        status = parsed.error.status || String(parsed.error.code || status);
+        errorDetails = {
+          error: {
+            message: parsed.error.message || "Unknown error",
+            type: parsed.error.status || String(parsed.error.code || "unknown"),
+            code: String(parsed.error.code || response.status),
+            param: parsed.error.details || null,
+          },
+        };
+      }
+    } catch {
+      // non-JSON error body
+    }
+    throw new TTSErrorInfo(status, errorDetails, response.status);
   }
 
   const { steps }: SpeechInteractionResponse = await response.json();

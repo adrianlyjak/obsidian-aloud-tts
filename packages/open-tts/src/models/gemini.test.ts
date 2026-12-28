@@ -526,6 +526,7 @@ describe("Gemini 3.8 text to speech", () => {
     );
     expect(request).toMatchObject({
       method: "POST",
+      redirect: "error",
       headers: { "x-goog-api-key": "test-key" },
       signal,
     });
@@ -554,24 +555,37 @@ describe("Gemini 3.8 text to speech", () => {
     expect(result.pcmMetadata).toBeUndefined();
   });
 
-  it("keeps the HTTP status on provider errors", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json(
-        {
-          error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" },
-        },
-        { status: 429 },
-      ),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(
-      geminiCallTextToSpeech(
-        "Hello",
-        { model: GEMINI_FLASH_LITE_TTS },
-        DEFAULT_SETTINGS,
-      ),
-    ).rejects.toMatchObject({ name: "TTSErrorInfo", httpErrorCode: 429 });
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.input[0].content[0]).toEqual({ type: "text", text: "Hello" });
-  });
+  it.each([
+    [
+      429,
+      { error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" } },
+      "RESOURCE_EXHAUSTED",
+    ],
+    [
+      400,
+      { error: { code: "invalid_request", message: "Unknown parameter" } },
+      "invalid_request",
+    ],
+  ])(
+    "maps Interactions HTTP %i errors cleanly",
+    async (statusCode, payload, expectedStatus) => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json(payload, { status: statusCode }));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(
+        geminiCallTextToSpeech(
+          "Hello",
+          { model: "gemini-3.9-flash-tts" },
+          DEFAULT_SETTINGS,
+        ),
+      ).rejects.toMatchObject({
+        name: "TTSErrorInfo",
+        httpErrorCode: statusCode,
+        status: expectedStatus,
+      });
+      const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(body.input[0].content[0]).toEqual({ type: "text", text: "Hello" });
+    },
+  );
 });
