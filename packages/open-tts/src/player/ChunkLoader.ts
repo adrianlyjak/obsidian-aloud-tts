@@ -7,7 +7,6 @@ import {
 } from "../models/tts-model";
 import { AudioData } from "../models/tts-model";
 import { convertToPlayableFormat } from "../util/audioProcessing";
-import { resolveRetiredModelOptions } from "./TTSPluginSettings";
 
 /** manages loading and caching of tracks */
 export class ChunkLoader {
@@ -220,35 +219,10 @@ export class ChunkLoader {
       return cached;
     }
 
-    const effectiveOptions = resolveRetiredModelOptions(
-      options,
-      this.system.settings,
-    );
-    if (effectiveOptions !== options) {
-      const existingReplacement = this.localCache.find(
-        (x) =>
-          x !== audioEntry &&
-          x.text === text &&
-          mobx.comparer.structural(x.options, effectiveOptions),
-      );
-      if (existingReplacement) {
-        return existingReplacement.result;
-      }
-      audioEntry.options = effectiveOptions;
-      const cachedReplacement = await this.system.storage.getAudio(
-        text,
-        effectiveOptions,
-        "mp3",
-      );
-      if (cachedReplacement) {
-        return cachedReplacement;
-      }
-    }
-
     // Call provider and convert to playable format
     const audio = await this.system.ttsModel.call(
       text,
-      effectiveOptions,
+      options,
       this.system.settings,
       context,
       signal,
@@ -256,7 +230,7 @@ export class ChunkLoader {
     const playable = await convertToPlayableFormat(audio);
 
     // Cache the mp3
-    await this.system.storage.saveAudio(text, effectiveOptions, playable);
+    await this.system.storage.saveAudio(text, options, playable);
 
     return playable;
   }

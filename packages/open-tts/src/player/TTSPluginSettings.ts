@@ -1,18 +1,9 @@
 import { action, observable } from "mobx";
-import { TTSModelOptions } from "../models/tts-model";
+import { SettingsMigration, TTSModelOptions } from "../models/tts-model";
 import { debounce } from "../util/misc";
 import { hashStrings } from "../util/Minhash";
-import {
-  DEFAULT_GEMINI_MODELS,
-  GEMINI_FLASH_LITE_TTS,
-  GEMINI_RETIREMENT_DATE,
-} from "../models/gemini";
 import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
-import {
-  getRetiredModelReplacement,
-  isModelRetired,
-} from "../models/retirement";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
 
 export type TTSPluginSettings = {
@@ -214,8 +205,6 @@ export const modelProviders = [
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 
-const LEGACY_GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
-
 export const DEFAULT_SETTINGS: TTSPluginSettings = {
   modelProvider: "openai",
   chunkType: "sentence",
@@ -227,7 +216,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   autoScrollPlayerView: true,
   // gemini
   gemini_apiKey: "",
-  gemini_ttsModel: GEMINI_FLASH_LITE_TTS,
+  gemini_ttsModel: "gemini-3.8-flash-lite-tts",
   gemini_ttsVoice: "Zephyr",
   gemini_ttsInstructions: undefined,
   // hume
@@ -290,62 +279,24 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   audioExportDestination: "download",
 } as const;
 
-export interface RetiredModelMigration {
-  provider: ModelProvider;
-  from: string;
-  to: string;
-}
-
 export interface PluginSettingsStoreOptions {
-  onRetiredModelMigrated?: (migration: RetiredModelMigration) => void;
+  onSettingsMigrated?: (migration: SettingsMigration) => void;
 }
 
-export function migrateRetiredModelSettings(
+export function migrateProviderSettings(
   settings: TTSPluginSettings,
   provider?: ModelProvider,
   now: number = Date.now(),
-): RetiredModelMigration[] {
-  if (provider && provider !== "gemini") {
-    return [];
+): SettingsMigration[] {
+  const providers = provider ? [provider] : modelProviders;
+  const migrations: SettingsMigration[] = [];
+  for (const p of providers) {
+    const migrated = REGISTRY[p].migrateSettings?.(settings, now);
+    if (migrated) {
+      migrations.push(migrated);
+    }
   }
-  const replacement = getRetiredModelReplacement(
-    DEFAULT_GEMINI_MODELS,
-    settings.gemini_ttsModel,
-    now,
-  );
-  if (!replacement) {
-    return [];
-  }
-  const from = settings.gemini_ttsModel;
-  settings.gemini_ttsModel = replacement;
-  return [{ provider: "gemini", from, to: replacement }];
-}
-
-export function resolveRetiredModelOptions(
-  options: TTSModelOptions,
-  settings: TTSPluginSettings,
-  now: number = Date.now(),
-): TTSModelOptions {
-  const provider = options.provider ?? settings.modelProvider;
-  if (provider !== "gemini") {
-    return options;
-  }
-  const replacement = getRetiredModelReplacement(
-    DEFAULT_GEMINI_MODELS,
-    options.model,
-    now,
-  );
-  return replacement ? { ...options, model: replacement } : options;
-}
-
-function shouldNotifyMigration(
-  settings: TTSPluginSettings,
-  migration: RetiredModelMigration,
-): boolean {
-  return (
-    settings.modelProvider === migration.provider ||
-    (migration.provider === "gemini" && Boolean(settings.gemini_apiKey))
-  );
+  return migrations;
 }
 
 export interface TTSPluginSettingsStore {
@@ -353,9 +304,7 @@ export interface TTSPluginSettingsStore {
   apiKeyValid?: boolean;
   apiKeyError?: string;
   checkApiKey: () => void;
-  migrateRetiredModels: (
-    provider?: ModelProvider,
-  ) => Promise<RetiredModelMigration[]>;
+  migrateSettings: (provider?: ModelProvider) => Promise<SettingsMigration[]>;
   updateSettings: (settings: Partial<TTSPluginSettings>) => Promise<void>;
   updateModelSpecificSettings: (
     provider: ModelProvider,
@@ -385,20 +334,17 @@ export async function pluginSettingsStore(
         ].validateConnection(store.settings);
         store.setApiKeyValidity(error ? false : true, error);
       }, 500),
-      migrateRetiredModels: async (
+      migrateSettings: async (
         provider?: ModelProvider,
-      ): Promise<RetiredModelMigration[]> => {
-        const migrations = migrateRetiredModelSettings(
-          store.settings,
-          provider,
-        );
+      ): Promise<SettingsMigration[]> => {
+        const migrations = migrateProviderSettings(store.settings, provider);
         if (migrations.length === 0) {
           return [];
         }
         await saveData(store.settings);
         for (const migration of migrations) {
-          if (shouldNotifyMigration(store.settings, migration)) {
-            options?.onRetiredModelMigrated?.(migration);
+          if (migration.notice) {
+            options?.onSettingsMigrated?.(migration);
           }
         }
         return migrations;
@@ -444,11 +390,11 @@ export async function pluginSettingsStore(
       apiKeyValid: observable,
       apiKeyError: observable,
       setApiKeyValidity: action,
-      migrateRetiredModels: action,
+      migrateSettings: action,
       updateSettings: action,
     },
   );
-  await store.migrateRetiredModels();
+  await store.migrateSettings();
   store.checkApiKey();
   return store;
 }
@@ -458,21 +404,10 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
     return { ...DEFAULT_SETTINGS };
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const raw = toParse as any;
-  const defaultGeminiModel =
-    raw.gemini_apiKey &&
-    !raw.gemini_ttsModel &&
-    !isModelRetired(GEMINI_RETIREMENT_DATE)
-      ? LEGACY_GEMINI_TTS_MODEL
-      : DEFAULT_SETTINGS.gemini_ttsModel;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let data: any = {
     ...DEFAULT_SETTINGS,
-    version: raw.version || 0,
-    ...raw,
-    // Do not switch a saved installation with a Gemini key implicitly.
-    gemini_ttsModel: raw.gemini_ttsModel || defaultGeminiModel,
+    version: (toParse as { version?: number }).version || 0,
+    ...toParse,
   };
   if (data.version < 1) {
     data = migrateToVersion1(data);
