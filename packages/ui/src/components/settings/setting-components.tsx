@@ -6,28 +6,42 @@ import { OptionSelect } from "./option-select";
 // Setting section component for grouping related settings with a heading
 export interface SettingSectionProps {
   title?: string;
-  /** Optional control element to place in the heading row (e.g., a dropdown) */
-  control?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export const SettingSection: React.FC<SettingSectionProps> = ({
   title,
-  control,
   children,
 }) => {
   return (
     <div className="setting-group">
-      <div className="setting-item setting-item-heading">
-        <div className="setting-item-info">
-          {title && <div className="setting-item-name">{title}</div>}
+      {title && (
+        <div className="setting-item setting-item-heading">
+          <div className="setting-item-name">{title}</div>
+          <div className="setting-item-control" />
         </div>
-        {control && <div className="setting-item-control">{control}</div>}
-      </div>
+      )}
       <div className="setting-items">{children}</div>
     </div>
   );
 };
+
+export const SettingNotice: React.FC<{
+  name: string;
+  message: string;
+  isError?: boolean;
+}> = ({ name, message, isError = false }) => (
+  <div className="setting-item">
+    <div className="setting-item-info">
+      <div className="setting-item-name">{name}</div>
+      <div
+        className={`setting-item-description${isError ? " tts-error-text" : ""}`}
+      >
+        {message}
+      </div>
+    </div>
+  </div>
+);
 
 // Common props for all setting components
 interface BaseSettingProps {
@@ -130,31 +144,26 @@ export const TextInputSetting: React.FC<TextInputSettingProps> = observer(
       );
 
     return (
-      <>
-        <div className="setting-item">
-          <div className="setting-item-info">
-            <div className="setting-item-name">{name}</div>
-            <div className="setting-item-description">{description}</div>
-          </div>
-          <div className="setting-item-control">
-            <input
-              type="text"
-              placeholder={placeholder}
-              value={state.raw}
-              onChange={onChange}
-              className={!state.valid ? "tts-error-input" : ""}
-            />
-          </div>
+      <div className="setting-item">
+        <div className="setting-item-info">
+          <div className="setting-item-name">{name}</div>
+          <div className="setting-item-description">{description}</div>
+          {!state.valid && state.raw && validation && (
+            <div className="setting-item-description tts-error-text">
+              {validation.errorMessage}
+            </div>
+          )}
         </div>
-        {!state.valid && state.raw && validation && (
-          <div
-            className="setting-item-description tts-error-text"
-            style={{ marginBottom: "0.5rem" }}
-          >
-            {validation.errorMessage}
-          </div>
-        )}
-      </>
+        <div className="setting-item-control">
+          <input
+            type="text"
+            placeholder={placeholder}
+            value={state.raw}
+            onChange={onChange}
+            className={!state.valid ? "tts-error-input" : ""}
+          />
+        </div>
+      </div>
     );
   },
 );
@@ -306,18 +315,20 @@ export const CheckboxSetting: React.FC<CheckboxSettingProps> = observer(
         [store, provider, fieldName],
       );
 
+    const checked = Boolean(store.settings[fieldName]);
+
     return (
-      <div className="setting-item">
+      <div className="setting-item mod-toggle">
         <div className="setting-item-info">
           <div className="setting-item-name">{name}</div>
           <div className="setting-item-description">{description}</div>
         </div>
         <div className="setting-item-control">
-          <input
-            type="checkbox"
-            checked={store.settings[fieldName] as unknown as boolean}
-            onChange={onChange}
-          />
+          <label
+            className={`checkbox-container${checked ? " is-enabled" : ""}`}
+          >
+            <input type="checkbox" checked={checked} onChange={onChange} />
+          </label>
         </div>
       </div>
     );

@@ -1,7 +1,11 @@
 import { observer } from "mobx-react-lite";
 import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
-import { OptionSelectSetting, TextInputSetting } from "../setting-components";
+import {
+  OptionSelectSetting,
+  SettingNotice,
+  TextInputSetting,
+} from "../setting-components";
 import { ApiKeyComponent } from "../api-key-component";
 import {
   listPollyVoices,
@@ -157,26 +161,24 @@ const PollyVoiceComponent: React.FC<{ store: TTSPluginSettingsStore }> =
     }));
 
     if (error) {
-      return (
-        <div>
-          <p style={{ color: "var(--text-error)" }}>{error}</p>
-        </div>
-      );
+      return <SettingNotice name="Voice" message={error} isError />;
     }
 
     if (!accessKeyId || !secretAccessKey || !region) {
       return (
-        <div>
-          <p>Enter credentials and select a region to load voices.</p>
-        </div>
+        <SettingNotice
+          name="Voice"
+          message="Enter credentials and select a region to load voices."
+        />
       );
     }
 
     if (!selectedEngine) {
       return (
-        <div>
-          <p>Select an engine first to see compatible voices.</p>
-        </div>
+        <SettingNotice
+          name="Voice"
+          message="Select an engine first to see compatible voices."
+        />
       );
     }
 

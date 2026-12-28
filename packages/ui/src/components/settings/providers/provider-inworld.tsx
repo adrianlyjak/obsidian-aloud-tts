@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
-import { OptionSelectSetting } from "../setting-components";
+import { OptionSelectSetting, SettingNotice } from "../setting-components";
 import {
   DEFAULT_INWORLD_MODELS,
   listInworldVoices,
@@ -91,18 +91,15 @@ const InworldVoiceComponent: React.FC<{
   }));
 
   if (error) {
-    return (
-      <div>
-        <p style={{ color: "var(--text-error)" }}>{error}</p>
-      </div>
-    );
+    return <SettingNotice name="Voice" message={error} isError />;
   }
 
   if (!apiKey) {
     return (
-      <div>
-        <p>Enter your API key to load available voices.</p>
-      </div>
+      <SettingNotice
+        name="Voice"
+        message="Enter your API key to load available voices."
+      />
     );
   }
 
