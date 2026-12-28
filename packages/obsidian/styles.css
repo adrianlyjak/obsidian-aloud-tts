@@ -547,9 +547,6 @@ details[open] .tts-error-details {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 42px;
-  padding: 4px 6px 4px 5px;
   border-radius: 999px;
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
@@ -570,19 +567,22 @@ details[open] .tts-error-details {
   border-color: var(--background-modifier-error);
 }
 
-/* Scoped to outrank Obsidian's button:not(.clickable-icon) defaults */
+/*
+ * Scoped to outrank Obsidian's button:not(.clickable-icon) defaults.
+ * Each button is a 44px touch target. The toggle's fill is clipped to 32px.
+ */
 .tts-mobile-pill .tts-mobile-pill-toggle,
 .tts-mobile-pill .tts-mobile-pill-toggle:hover,
 .tts-mobile-pill .tts-mobile-pill-toggle:active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  width: 44px;
+  height: 44px;
+  padding: 6px;
   border: 0;
   border-radius: 999px;
-  background: var(--interactive-accent);
+  background: var(--interactive-accent) content-box;
   color: var(--text-on-accent);
   box-shadow: none;
   cursor: pointer;
@@ -591,7 +591,7 @@ details[open] .tts-error-details {
 
 .tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle,
 .tts-mobile-pill:not(.is-playing) .tts-mobile-pill-toggle:hover {
-  background: var(--background-modifier-hover);
+  background-color: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
@@ -608,9 +608,9 @@ details[open] .tts-error-details {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 32px;
-  min-width: 34px;
-  padding: 0 6px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -670,8 +670,8 @@ details[open] .tts-error-details {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 999px;

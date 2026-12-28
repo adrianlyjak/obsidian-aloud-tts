@@ -107,4 +107,51 @@ describe("MobilePlaybackPillView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop playback" }));
     expect(destroy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    {
+      state: "paused",
+      activeText: { isPlaying: false, isLoading: false },
+      toggle: "Resume playback",
+      indicator: ".tts-mobile-pill-bars-paused",
+    },
+    {
+      state: "loading",
+      activeText: { isPlaying: true, isLoading: true },
+      toggle: "Pause playback",
+      indicator: ".tts-mobile-pill-loading",
+    },
+    {
+      state: "error",
+      activeText: {
+        isPlaying: true,
+        isLoading: false,
+        error: { message: "Invalid API key" },
+      },
+      toggle: "Pause playback",
+      indicator: ".tts-mobile-pill-error[title='Invalid API key']",
+    },
+  ])(
+    "shows only the $state indicator when $state",
+    ({ activeText, toggle, indicator }) => {
+      const { container } = render(
+        <MobilePlaybackPillView
+          player={observable({ activeText }) as unknown as AudioStore}
+          settings={createMockSettings()}
+          bridge={createMockBridge(true)}
+          onOpenMenu={vi.fn()}
+        />,
+      );
+
+      screen.getByRole("button", { name: toggle });
+      const status = screen.getByRole("button", {
+        name: "Open playback controls",
+      });
+      expect(status.children).toHaveLength(1);
+      expect(status.firstElementChild).toBe(container.querySelector(indicator));
+      expect(container.firstElementChild?.classList.contains("has-error")).toBe(
+        !!activeText.error,
+      );
+    },
+  );
 });

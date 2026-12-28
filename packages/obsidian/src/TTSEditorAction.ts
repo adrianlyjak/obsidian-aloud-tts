@@ -172,6 +172,18 @@ export class TTSEditorAction {
 }
 
 /**
+ * Notes and PDFs get the action. PDFs play through the status bar player,
+ * which phones and tablets don't show, so this is their only control there.
+ */
+function canHostAction(view: unknown): view is ItemView {
+  return (
+    view instanceof MarkdownView ||
+    (typeof (view as ItemView | undefined)?.getViewType === "function" &&
+      (view as ItemView).getViewType() === "pdf")
+  );
+}
+
+/**
  * Check if the current device is a mobile phone (not tablet).
  * Mobile phone is detected when BOTH conditions are true:
  * - app.isMobile === true
@@ -179,12 +191,4 @@ export class TTSEditorAction {
  */
 export function isMobilePhone(bridge: ObsidianBridge): boolean {
   return bridge.isMobile() && window.innerWidth < 600;
-}
-
-function canHostAction(view: unknown): view is ItemView {
-  return (
-    view instanceof MarkdownView ||
-    (typeof (view as ItemView | undefined)?.getViewType === "function" &&
-      (view as ItemView).getViewType() === "pdf")
-  );
 }
