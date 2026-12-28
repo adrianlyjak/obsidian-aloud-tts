@@ -207,6 +207,8 @@ export class TTSEditorAction {
     this.menuRoot = createRoot(this.menuContainer);
     this.menuRoot.render(
       React.createElement(TTSControlMenuContent, {
+        sink: this.sink,
+        readerHost: () => this.bridge.readerHost(),
         actions: this.actions,
         player: this.player,
         settings: this.settings,

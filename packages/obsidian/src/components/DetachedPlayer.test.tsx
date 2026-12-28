@@ -132,7 +132,9 @@ describe("DetachedPlayerView", () => {
     expect(screen.getByLabelText("Previous")).toBeTruthy();
     expect(screen.getByLabelText("Pause")).toBeTruthy();
     expect(screen.getByLabelText("Next")).toBeTruthy();
-    expect(screen.getByLabelText("Playback speed")).toBeTruthy();
+    expect(screen.getByLabelText("Playback speed").getAttribute("max")).toBe(
+      "5",
+    );
     expect(screen.queryByText(/Restart playing/)).toBeNull();
     expect(screen.queryByText(/Auto scroll/)).toBeNull();
   });

@@ -52,6 +52,7 @@ export const DetachedPlayerView = observer(
     player,
     settings,
     bridge,
+    sink,
     audioElement,
     statusBarItem,
   }: {
@@ -177,6 +178,8 @@ export const DetachedPlayerView = observer(
             onClick={(event) => event.stopPropagation()}
           >
             <TTSControlMenuContent
+              sink={sink}
+              readerHost={() => bridge.readerHost()}
               actions={actions}
               player={player}
               settings={settings}

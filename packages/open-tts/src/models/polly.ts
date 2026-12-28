@@ -1,3 +1,5 @@
+import { getHttpFetch } from "../util/http";
+import { pollyTimings } from "./focusTimings";
 import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 import type { AudioData } from "./tts-model";
 import {
@@ -95,7 +97,7 @@ export async function pollyCallTextToSpeech(
   text: string,
   options: TTSModelOptions,
   settings: TTSPluginSettings,
-  _context: AudioTextContext = {},
+  context: AudioTextContext = {},
   signal?: AbortSignal,
 ): Promise<AudioData> {
   if (!settings.polly_voiceId) {
@@ -111,38 +113,55 @@ export async function pollyCallTextToSpeech(
 
   const endpoint = `https://polly.${settings.polly_region}.amazonaws.com/v1/speech`;
 
-  const requestBody = JSON.stringify({
-    Text: text,
-    OutputFormat: "mp3",
-    VoiceId: settings.polly_voiceId,
-    Engine: settings.polly_engine,
-  });
+  const request = async (marks: boolean): Promise<Response> => {
+    const requestBody = JSON.stringify({
+      Text: text,
+      OutputFormat: marks ? "json" : "mp3",
+      SpeechMarkTypes: marks ? ["word"] : undefined,
+      VoiceId: settings.polly_voiceId,
+      Engine: settings.polly_engine,
+    });
 
-  const signed = await signAwsRequest({
-    method: "POST",
-    service: "polly",
-    region: settings.polly_region,
-    host: `polly.${settings.polly_region}.amazonaws.com`,
-    path: "/v1/speech",
-    headers: {
-      "content-type": "application/json",
-    },
-    body: requestBody,
-    accessKeyId: settings.polly_accessKeyId,
-    secretAccessKey: settings.polly_secretAccessKey,
-  });
+    const signed = await signAwsRequest({
+      method: "POST",
+      service: "polly",
+      region: settings.polly_region,
+      host: `polly.${settings.polly_region}.amazonaws.com`,
+      path: "/v1/speech",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: requestBody,
+      accessKeyId: settings.polly_accessKeyId,
+      secretAccessKey: settings.polly_secretAccessKey,
+    });
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: signed.headers,
-    body: requestBody,
-    signal,
-  });
+    const response = await getHttpFetch()(endpoint, {
+      method: "POST",
+      headers: signed.headers,
+      body: requestBody,
+      signal,
+    });
 
-  await validate200Polly(response);
-  const buf = await response.arrayBuffer();
-  // Output format is controlled by X-Microsoft-OutputFormat-like header (here Polly OutputFormat field) set to mp3
-  return { data: buf, format: "mp3" };
+    await validate200Polly(response);
+    return response;
+  };
+  const audio: AudioData = {
+    format: "mp3",
+    data: await (await request(false)).arrayBuffer(),
+  };
+  if (context.requestWordTimings && settings.polly_wordTimings) {
+    try {
+      audio.wordTimings = pollyTimings(
+        text,
+        await (await request(true)).text(),
+      );
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      // Optional marks must never trigger another paid audio request.
+    }
+  }
+  return audio;
 }
 
 export async function listPollyVoices(

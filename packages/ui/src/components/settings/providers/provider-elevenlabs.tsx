@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import React, { useCallback } from "react";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
-import { OptionSelectSetting } from "../setting-components";
+import { CheckboxSetting, OptionSelectSetting } from "../setting-components";
 import {
   listElevenLabsVoices,
   listElevenLabsModels,
@@ -37,6 +37,13 @@ export const ElevenLabsSettings = observer(
         <ElevenLabsVoiceComponent store={store} />
         <ElevenLabsStabilityComponent store={store} />
         <ElevenLabsSimilarityComponent store={store} />
+        <CheckboxSetting
+          name="Focus Reader Timing"
+          description="Request timestamps with new playback audio for Focus Reader."
+          store={store}
+          provider="elevenlabs"
+          fieldName="elevenlabs_wordTimings"
+        />
       </>
     );
   },

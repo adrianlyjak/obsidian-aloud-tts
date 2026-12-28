@@ -35,6 +35,8 @@ vi.mock("obsidian", async (importOriginal) => {
 
 vi.mock("@open-tts/ui", () => ({
   PlayerView: () => null,
+  closeFocusReader: vi.fn(),
+  hasFocusReader: () => false,
   createDOM: vi.fn(() => document.createElement("div")),
   destroyDOM: vi.fn(),
   createLoadingSpinnerExtension: vi.fn(() => []),

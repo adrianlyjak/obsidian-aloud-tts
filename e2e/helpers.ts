@@ -29,18 +29,6 @@ export type ModelProvider =
   | "inworld"
   | "polly";
 
-export const MODEL_PROVIDER_LABELS: Record<ModelProvider, string> = {
-  openai: "OpenAI",
-  openaicompat: "OpenAI Compatible (Advanced)",
-  azure: "Azure Speech Services",
-  elevenlabs: "ElevenLabs",
-  gemini: "Google Gemini",
-  hume: "Hume",
-  minimax: "MiniMax",
-  inworld: "Inworld",
-  polly: "AWS Polly",
-};
-
 // ============================================================================
 // Environment
 // ============================================================================
@@ -153,7 +141,7 @@ export class SettingsModal {
   async selectProvider(provider: ModelProvider): Promise<void> {
     const dropdown = this.page.locator("select.dropdown").first();
     await expect(dropdown).toBeVisible();
-    await dropdown.selectOption({ label: MODEL_PROVIDER_LABELS[provider] });
+    await dropdown.selectOption({ value: provider });
   }
 
   /** Gets a setting item by its label text */

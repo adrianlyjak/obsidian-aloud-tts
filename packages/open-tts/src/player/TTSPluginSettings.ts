@@ -6,10 +6,26 @@ import { OPENAI_API_URL } from "../models/openai";
 import { REGISTRY } from "../models/registry";
 export { MARKETING_NAME, MARKETING_NAME_LONG } from "../marketing";
 
+export const MIN_PLAYBACK_SPEED = 0.5;
+export const MAX_PLAYBACK_SPEED = 5;
+const SPEED_STEPS_PER_UNIT = 20;
+export const PLAYBACK_SPEED_STEP = 1 / SPEED_STEPS_PER_UNIT;
+export const PLAYBACK_SPEEDS = Array.from(
+  {
+    length:
+      (MAX_PLAYBACK_SPEED - MIN_PLAYBACK_SPEED) * SPEED_STEPS_PER_UNIT + 1,
+  },
+  (_, index) =>
+    (MIN_PLAYBACK_SPEED * SPEED_STEPS_PER_UNIT + index) / SPEED_STEPS_PER_UNIT,
+);
+
 export type TTSPluginSettings = {
   modelProvider: ModelProvider;
   chunkType: "sentence" | "paragraph";
   playbackSpeed: number;
+  focusMode?: "Word" | "Phrase" | "Sentence";
+  focusWpm?: number;
+  focusOrp?: boolean;
   cacheType: "local" | "vault";
   cacheDurationMillis: number;
   showPlayerView: PlayerViewMode;
@@ -98,6 +114,7 @@ export interface ElevenLabsModelConfig {
   elevenlabs_voice: string;
   /** voice stability setting (0-1) */
   elevenlabs_stability?: number;
+  elevenlabs_wordTimings?: boolean;
   /** voice similarity boost setting (0-1) */
   elevenlabs_similarity?: number;
 }
@@ -154,6 +171,7 @@ export interface PollyModelConfig {
   polly_voiceId: string;
   /** Polly engine (standard or neural) */
   polly_engine: "standard" | "neural";
+  polly_wordTimings?: boolean;
 }
 
 export const playViewModes = [
@@ -241,6 +259,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   elevenlabs_model: "eleven_multilingual_v2",
   elevenlabs_voice: "",
   elevenlabs_stability: 0.5,
+  elevenlabs_wordTimings: false,
   elevenlabs_similarity: 0.75,
   // azure
   azure_apiKey: "",
@@ -273,6 +292,7 @@ export const DEFAULT_SETTINGS: TTSPluginSettings = {
   polly_region: "us-east-1",
   polly_voiceId: "Joanna",
   polly_engine: "neural",
+  polly_wordTimings: false,
 
   version: 2,
   audioFolder: "aloud",
@@ -344,7 +364,8 @@ export async function pluginSettingsStore(
       },
       setSpeed(speed: number): void {
         store.updateSettings({
-          playbackSpeed: Math.round(speed * 20) / 20,
+          playbackSpeed:
+            Math.round(speed * SPEED_STEPS_PER_UNIT) / SPEED_STEPS_PER_UNIT,
         });
       },
     },

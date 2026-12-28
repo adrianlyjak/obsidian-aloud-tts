@@ -547,3 +547,317 @@ details[open] .tts-error-details {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Focus Reader */
+/* CodeMirror enforces a column flex layout. Keep the scroller measurable
+   without letting it take space away from the reader or editor panels. */
+.cm-editor[data-tts-reading] > .cm-scroller {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+.cm-editor[data-tts-reading] > .tts-focus {
+  flex: 1 1 0;
+  height: auto;
+}
+.cm-editor[data-tts-reading] > .cm-panels-bottom {
+  order: 1;
+}
+body [data-tts-reading]:not(.cm-editor) > :not(.tts-focus) {
+  display: none;
+}
+.tts-focus {
+  color: var(--text-normal);
+  background: var(--background-primary);
+  font: 1rem/1.5 var(--font-interface, system-ui);
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+.tts-focus-inner {
+  display: flex;
+  flex-direction: column;
+  margin-inline: auto;
+  max-width: 48rem;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 1rem clamp(1rem, 4cqw, 2.5rem);
+  outline: none;
+}
+.tts-focus nav,
+.tts-focus-status,
+.tts-focus [role="group"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.tts-focus header {
+  display: grid;
+  align-items: center;
+  gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.tts-focus header h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.tts-focus header select {
+  grid-column: 3;
+  justify-self: end;
+}
+.tts-focus header [role="group"] {
+  gap: 0.1rem;
+}
+.tts-focus header [role="group"] button {
+  font-size: 0.85rem;
+  min-height: 36px;
+  padding: 0 0.7rem;
+}
+@container (max-width: 630px) {
+  .tts-focus header {
+    grid-template-columns: 1fr auto auto;
+  }
+  .tts-focus header select {
+    grid-column: 2;
+  }
+  .tts-focus header [role="group"] {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  .tts-focus header [role="group"] button {
+    padding-inline: 0.5rem;
+    min-height: 44px;
+  }
+}
+.tts-focus button,
+.tts-focus select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-size: 0.94rem;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.75rem;
+  border-radius: 0.7rem;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-normal);
+  background: transparent;
+}
+.tts-focus select {
+  background: var(--background-secondary);
+  appearance: auto;
+}
+.tts-focus button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tts-focus button:not(:disabled):hover,
+.tts-focus button[aria-pressed="true"] {
+  background: var(--background-modifier-hover);
+}
+.tts-focus button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--interactive-accent);
+}
+.tts-focus svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.tts-focus-reading {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 1.5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-family: var(--font-text, inherit);
+}
+.tts-focus-inner[data-idle] .tts-focus-reading {
+  flex-grow: 0;
+  margin-top: auto;
+}
+.tts-focus-inner[data-idle] .tts-focus-status {
+  display: none;
+}
+.tts-focus-inner[data-idle] nav {
+  margin-bottom: auto;
+}
+.tts-focus-stage {
+  display: grid;
+  place-items: center;
+  grid-template-rows: 1rem 1fr 1rem;
+  min-height: 4.1em;
+  font-size: clamp(1.75rem, 6cqw, 3.1rem);
+  font-weight: 500;
+  line-height: 1.18;
+}
+.tts-focus-stage::before,
+.tts-focus-stage::after {
+  content: "";
+  width: 2px;
+  height: 100%;
+  background: var(--interactive-accent);
+}
+.tts-focus-stage > span {
+  transform: translateX(var(--tts-orp-shift, 0px));
+}
+.tts-focus-stage[data-unpinned]::before,
+.tts-focus-stage[data-unpinned]::after {
+  visibility: hidden;
+}
+.tts-focus .tts-focus-orp-toggle {
+  margin-inline-start: 0.5rem;
+  border: 1px solid var(--background-modifier-border);
+}
+.tts-focus mark .tts-focus-orp {
+  text-decoration: overline;
+}
+@media (forced-colors: active) {
+  .tts-focus button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .tts-focus-stage::before,
+  .tts-focus-stage::after {
+    border-inline-start: 2px solid CanvasText;
+  }
+}
+.tts-focus .tts-focus-orp {
+  color: var(--tts-orp-color, #a31939);
+  text-decoration: underline;
+  text-underline-offset: 0.13em;
+}
+.theme-dark .tts-focus {
+  --tts-orp-color: #ffa4ad;
+}
+.tts-focus-passage {
+  position: relative;
+  overflow: auto;
+  font-size: clamp(1.16rem, 3.5cqw, 1.6rem);
+  max-height: 48dvh;
+  text-wrap: pretty;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.tts-focus-passage[data-prose] {
+  text-align: start;
+  font-size: clamp(1.1rem, 3.2cqw, 1.45rem);
+  max-width: 52ch;
+  margin-inline: auto;
+}
+.tts-focus mark {
+  color: var(--text-normal);
+  background: var(--text-highlight-bg);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.tts-focus-status {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.5em;
+  margin-bottom: 0.5rem;
+}
+.tts-focus-status [role="status"]:empty {
+  position: absolute;
+}
+.tts-focus nav {
+  justify-content: center;
+  gap: 0.6rem;
+}
+.tts-focus button.tts-focus-play {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  min-width: 7rem;
+}
+.tts-focus button.tts-focus-play:not(:disabled):hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
+}
+.tts-focus button.tts-focus-silent {
+  align-self: center;
+  margin-top: 0.7rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+@container (max-width: 560px) {
+  .tts-focus button,
+  .tts-focus select {
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+.tts-focus .tts-focus-path {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-content: center;
+  font-family: var(--font-interface, system-ui);
+  margin: 0 0 1.3rem;
+  overflow-wrap: normal;
+  padding: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  list-style: none;
+  white-space: nowrap;
+}
+.tts-focus .tts-focus-path li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.27rem;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.tts-focus .tts-focus-path li:last-child {
+  flex-shrink: 0.35;
+  font-weight: 500;
+  color: var(--text-normal);
+}
+.tts-focus-path bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tts-focus-path small {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.tts-focus-path span {
+  color: var(--text-faint, var(--text-muted));
+}
+@container (max-width: 520px) {
+  .tts-focus .tts-focus-path {
+    gap: 0.2rem;
+    font-size: 0.75rem;
+  }
+  .tts-focus .tts-focus-path li {
+    gap: 0.15rem;
+  }
+  .tts-focus-path[data-compact] li:not(:first-child, :last-child) bdi {
+    position: absolute;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+}

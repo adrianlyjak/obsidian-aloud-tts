@@ -16,6 +16,7 @@ const iconMap: Record<string, LucideIcon> = {
   settings: Icons.Settings,
   "help-circle": Icons.HelpCircle,
   eye: Icons.Eye,
+  target: Icons.Target,
   "eye-off": Icons.EyeOff,
   "refresh-ccw": Icons.RefreshCcw,
   "rotate-cw": Icons.RotateCw,
@@ -39,6 +40,7 @@ export function IconButton({
   className,
   disabled,
   highlight,
+  pressed,
 }: {
   icon: string;
   onClick: () => void;
@@ -46,6 +48,7 @@ export function IconButton({
   className?: string;
   disabled?: boolean;
   highlight?: boolean;
+  pressed?: boolean;
 }) {
   const ref = React.useRef<HTMLButtonElement | null>(null);
   const IconComponent = iconMap[icon] || Icons.Circle;
@@ -69,6 +72,7 @@ export function IconButton({
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-pressed={pressed}
       {...(disabled ? { "aria-disabled": "true" } : {})}
     >
       <IconComponent size={16} className={disabled ? "opacity-50" : ""} />

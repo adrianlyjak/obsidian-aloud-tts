@@ -207,7 +207,7 @@ export class ChunkLoader {
       text,
       options,
       this.system.settings,
-      context,
+      { ...context, requestWordTimings: true },
     );
     const playable = await convertToPlayableFormat(audio);
 

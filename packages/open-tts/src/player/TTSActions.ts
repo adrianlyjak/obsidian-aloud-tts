@@ -1,5 +1,9 @@
 import { AudioStore } from "./AudioStore";
-import { TTSPluginSettingsStore } from "./TTSPluginSettings";
+import {
+  MIN_PLAYBACK_SPEED,
+  MAX_PLAYBACK_SPEED,
+  TTSPluginSettingsStore,
+} from "./TTSPluginSettings";
 
 export interface TTSPlaybackActionBridge {
   playSelection(): void;
@@ -40,8 +44,6 @@ export interface TTSActions {
   autoscrollEnabled(): boolean;
 }
 
-const MIN_SPEED = 0.5;
-const MAX_SPEED = 2.5;
 const SPEED_STEP = 0.1;
 
 /**
@@ -86,7 +88,7 @@ export function createTTSActions(
 
     speedUp(): void {
       const current = settings.settings.playbackSpeed;
-      const next = Math.min(MAX_SPEED, current + SPEED_STEP);
+      const next = Math.min(MAX_PLAYBACK_SPEED, current + SPEED_STEP);
       if (next !== current) {
         settings.setSpeed(next);
       }
@@ -94,18 +96,18 @@ export function createTTSActions(
 
     speedDown(): void {
       const current = settings.settings.playbackSpeed;
-      const next = Math.max(MIN_SPEED, current - SPEED_STEP);
+      const next = Math.max(MIN_PLAYBACK_SPEED, current - SPEED_STEP);
       if (next !== current) {
         settings.setSpeed(next);
       }
     },
 
     canSpeedUp(): boolean {
-      return settings.settings.playbackSpeed < MAX_SPEED;
+      return settings.settings.playbackSpeed < MAX_PLAYBACK_SPEED;
     },
 
     canSpeedDown(): boolean {
-      return settings.settings.playbackSpeed > MIN_SPEED;
+      return settings.settings.playbackSpeed > MIN_PLAYBACK_SPEED;
     },
 
     toggleAutoscroll(): void {

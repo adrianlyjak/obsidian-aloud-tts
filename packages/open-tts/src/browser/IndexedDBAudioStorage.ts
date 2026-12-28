@@ -7,6 +7,7 @@ interface AudioCacheDB extends DBSchema {
     value: {
       hash: string;
       blob: Blob;
+      wordTimings?: AudioData["wordTimings"];
       format: MediaFormat;
     };
     key: string;
@@ -88,12 +89,16 @@ export class IndexedDBAudioStorage implements AudioCache {
           lastread: now,
           size: buff.byteLength,
           hash,
-          format: got.format ?? ("mp3" as MediaFormat),
+          format: got.format ?? "mp3",
         } as const);
       await this.db.put("audioMetadata", { ...metadata, lastread: now });
     }
     return got && buff
-      ? { data: buff, format: got.format ?? ("mp3" as MediaFormat) }
+      ? {
+          data: buff,
+          wordTimings: got.wordTimings,
+          format: got.format ?? "mp3",
+        }
       : null;
   }
   async saveAudio(
@@ -106,6 +111,7 @@ export class IndexedDBAudioStorage implements AudioCache {
     await this.db.put("audio", {
       hash,
       blob: new Blob([audio.data]),
+      wordTimings: audio.wordTimings,
       format: audio.format,
     });
     await this.db.put("audioMetadata", {

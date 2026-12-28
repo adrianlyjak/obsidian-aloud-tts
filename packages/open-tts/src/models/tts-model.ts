@@ -1,3 +1,4 @@
+import type { WordTiming } from "./wordTiming";
 import { MARKETING_NAME_LONG } from "../marketing";
 import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 
@@ -5,6 +6,7 @@ import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 export type MediaFormat = "mp3" | "wav" | "pcm";
 
 export interface AudioData {
+  wordTimings?: readonly WordTiming[];
   /** Raw audio bytes */
   data: ArrayBuffer;
   /** Container/codec format of the audio bytes */
@@ -20,12 +22,15 @@ export interface PcmMetadata {
 }
 
 export interface AudioTextContext {
+  requestWordTimings?: boolean;
   textBefore?: string;
   textAfter?: string;
 }
 
 // Interface for batch text-to-speech requests
 export interface TTSModel {
+  /** Word timing is included with standard audio responses. */
+  providesWordTimings?: boolean;
   /**
    * Calls text to speech, returning audio data with its media format.
    * For now, providers should return format "mp3" to match the current player assumptions.

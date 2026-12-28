@@ -58,6 +58,30 @@ describe("AWS Polly Model", () => {
     expect(voices[0]).toMatchObject({ id: "Joanna", name: "Joanna" });
   });
 
+  it("only requests additional billable marks for opted-in playback", async () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      polly_voiceId: "Joanna",
+      polly_wordTimings: true,
+    };
+    const opts = pollyTextToSpeech.convertToOptions(settings);
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response("export"))
+      .mockResolvedValueOnce(new Response("audio"))
+      .mockResolvedValueOnce(
+        new Response(
+          '{"type":"word","value":"hello","start":0,"end":5,"time":200}',
+        ),
+      );
+    await pollyCallTextToSpeech("hello", opts, settings);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const result = await pollyCallTextToSpeech("hello", opts, settings, {
+      requestWordTimings: true,
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(result.wordTimings?.[0].seconds).toBe(0.2);
+  });
+
   it("call returns audio buffer on success", async () => {
     const buf = new ArrayBuffer(8);
     vi.mocked(fetch).mockResolvedValue({

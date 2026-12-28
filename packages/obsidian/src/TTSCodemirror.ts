@@ -5,6 +5,8 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { AudioSink, AudioStore, TTSPluginSettingsStore } from "open-tts";
 import {
+  closeFocusReader,
+  hasFocusReader,
   createDOM,
   destroyDOM,
   createLoadingSpinnerExtension,
@@ -80,6 +82,9 @@ function playerPanel(
         audioElement: (sink as SinkWithElement).audioElement,
         onOpenSettings: () => obsidian.openSettings(),
         onPlaySelection: () => obsidian.playSelection(),
+        readerHost: editor.dom,
+        getNote: () => obsidian.readerNote(),
+        getSelection: () => getSelectedText(editor),
         onExportSelectionAudio: () => {
           const text = getSelectedText(editor);
           if (!text.trim()) {
@@ -101,7 +106,10 @@ function playerPanel(
   return {
     dom,
     top: true,
-    update() {},
+    destroy(): void {
+      closeFocusReader(player, editor.dom);
+      root.unmount();
+    },
   };
 }
 
@@ -158,7 +166,7 @@ export function TTSCodeMirror(
       obsidianTheme,
       ({ from, to }) => {
         const obsidianEditor = obsidian.activeObsidianEditor;
-        if (!obsidianEditor) {
+        if (!obsidianEditor || hasFocusReader(player)) {
           return;
         }
         const fromPos = obsidianEditor.offsetToPos(from);

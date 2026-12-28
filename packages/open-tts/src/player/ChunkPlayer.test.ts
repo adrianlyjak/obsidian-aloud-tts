@@ -164,7 +164,7 @@ describe("getPositionAccordingToPlayback", () => {
     expect(result).toEqual({ type: "AfterLoaded", position: 8 });
   });
 
-  it("maps exact chunk-end boundary to the ending chunk", () => {
+  it("maps a shared boundary to the chunk starting there", () => {
     const chunks = Array.from({ length: 12 }, (_, i) => createChunk(i));
     markChunkLoaded(chunks[6], { duration: 10, timelineStartSeconds: 60 });
     markChunkLoaded(chunks[7], { duration: 10, timelineStartSeconds: 70 });
@@ -174,7 +174,7 @@ describe("getPositionAccordingToPlayback", () => {
 
     const result = getPositionAccordingToPlayback(active, sink);
 
-    expect(result).toEqual({ type: "Position", position: 6 });
+    expect(result).toEqual({ type: "Position", position: 7 });
   });
 
   it("returns BeforeLoaded when playback is before the first loaded timeline start", () => {

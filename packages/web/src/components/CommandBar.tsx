@@ -1,3 +1,4 @@
+import { webReaderNote } from "./readerNote";
 import * as React from "react";
 import { useCallback } from "react";
 import { observer } from "mobx-react-lite";
@@ -6,7 +7,7 @@ import { AudioStore } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { WebAudioSink } from "open-tts/browser";
 import { IconButton } from "@open-tts/ui";
-import { PlayerView } from "@open-tts/ui";
+import { FocusReaderButton, closeFocusReader, PlayerView } from "@open-tts/ui";
 import { ToolbarOverflowMenu } from "@open-tts/ui";
 import { WebObsidianBridge } from "./WebBridge";
 
@@ -33,6 +34,14 @@ export const CommandBar: React.FC<{
   onOpenSettings: () => void;
 }> = observer(
   ({ settingsStore, store, sink, editor, obsidian, onOpenSettings }) => {
+    const readerHost = editor?.dom;
+    React.useEffect(
+      () => () => {
+        if (readerHost) closeFocusReader(store, readerHost);
+      },
+      [readerHost, store],
+    );
+    const mobile = !!obsidian?.isMobile() && window.innerWidth < 600;
     const hasText = !!store.activeText;
     const isActiveEditor =
       !!editor &&
@@ -118,7 +127,10 @@ export const CommandBar: React.FC<{
               settings={settingsStore}
               sink={sink}
               shouldShow={shouldShowPlayer}
-              isMobilePhone={!!obsidian?.isMobile() && window.innerWidth < 600}
+              isMobilePhone={mobile}
+              readerHost={readerHost}
+              getSelection={() => getSelectedText(editor)}
+              getNote={() => (editor ? webReaderNote(editor) : undefined)}
               audioElement={sink.audioElement}
               onOpenSettings={onOpenSettings}
               onPlaySelection={() => obsidian.playSelection()}
@@ -126,6 +138,17 @@ export const CommandBar: React.FC<{
           </div>
         )}
 
+        {readerHost && (!shouldShowPlayer || mobile) && (
+          <FocusReaderButton
+            host={readerHost}
+            player={store}
+            settings={settingsStore}
+            sink={sink}
+            onPlaySelection={handlePlayFromCursor}
+            getSelection={() => getSelectedText(editor)}
+            getNote={() => (editor ? webReaderNote(editor) : undefined)}
+          />
+        )}
         <ToolbarOverflowMenu
           items={[
             {

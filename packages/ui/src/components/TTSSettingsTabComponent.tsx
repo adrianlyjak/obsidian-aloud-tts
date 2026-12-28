@@ -10,6 +10,7 @@ import {
   isAudioExportDestination,
   isPlayerViewMode,
   modelProviders,
+  REGISTRY,
   playViewModes,
 } from "open-tts";
 import { IconButton, Spinner } from "./IconButton";
@@ -155,7 +156,13 @@ const ModelSwitcher: React.FC<{
 }> = observer(({ store }) => {
   return (
     <OptionSelect
-      options={modelProviders.map((v) => ({ label: labels[v], value: v }))}
+      options={modelProviders.map((v) => ({
+        label:
+          REGISTRY[v].providesWordTimings || v === "elevenlabs" || v === "polly"
+            ? labels[v] + " — Focus supported"
+            : labels[v],
+        value: v,
+      }))}
       value={store.settings.modelProvider}
       onChange={(v) =>
         store.updateModelSpecificSettings(v as ModelProvider, {})

@@ -9,7 +9,8 @@ import { createAudioSystem } from "open-tts";
 import { ChunkLoader } from "open-tts";
 import { REGISTRY } from "open-tts";
 import { EditorView } from "@codemirror/view";
-import { TooltipProvider } from "@open-tts/ui";
+import { observer } from "mobx-react-lite";
+import { hasFocusReader, TooltipProvider } from "@open-tts/ui";
 import { CommandBar } from "./components/CommandBar";
 import { WebEditor } from "./components/WebEditor";
 import { SettingsModal } from "./components/SettingsModal";
@@ -67,7 +68,7 @@ const App: FC<{
   settingsStore: TTSPluginSettingsStore;
   store: AudioStore;
   sink: WebAudioSink;
-}> = ({ settingsStore, store, sink }) => {
+}> = observer(({ settingsStore, store, sink }) => {
   const [showSettings, setShowSettings] = useState(false);
   const [editorView, setEditorView] = useState<EditorView | undefined>();
 
@@ -89,7 +90,10 @@ const App: FC<{
   };
 
   return (
-    <div className="web-tts-app-root">
+    <div
+      className="web-tts-app-root"
+      data-focus-reader={hasFocusReader(store) || undefined}
+    >
       {/* Command Bar */}
       <CommandBar
         settingsStore={settingsStore}
@@ -118,6 +122,6 @@ const App: FC<{
       />
     </div>
   );
-};
+});
 
 main().catch(console.error);

@@ -10,12 +10,19 @@ export interface DecodedAudioData {
   getChannelData(channel: number): Float32Array;
 }
 
+/** Seconds on the same clock as AudioSink.currentTime. */
+export interface MediaRange {
+  start: number;
+  end: number;
+}
+
 export interface AudioSink {
   /**
    * Indicates whether audio should currently be playing. This can be true
    * while playback is stalled waiting for upstream data.
    */
   readonly isPlaying: boolean;
+  readonly ended?: boolean;
 
   currentTime: number;
   readonly trackStatus: TrackStatus;
@@ -30,7 +37,10 @@ export interface AudioSink {
   decodeAudioData(audio: ArrayBuffer): Promise<DecodedAudioData>;
   waitForSeeking(): CancellablePromise<void>;
   switchMedia(data: ArrayBuffer): Promise<void>;
-  appendMedia(data: ArrayBuffer): Promise<void>;
+  appendMedia(
+    data: ArrayBuffer,
+    finalChunk?: boolean,
+  ): Promise<MediaRange | void>;
   mediaComplete(): Promise<void>;
   destroy(): void;
 }

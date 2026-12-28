@@ -1,11 +1,14 @@
 import { observer } from "mobx-react-lite";
 import * as React from "react";
 import { setIcon } from "obsidian";
-import { TTSActions } from "open-tts";
-import { AudioStore } from "open-tts";
+import { MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, TTSActions } from "open-tts";
+import { toggleFocusReader } from "@open-tts/ui";
+import { AudioStore, AudioSink } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 
 export interface TTSControlMenuProps {
+  sink?: AudioSink;
+  readerHost?: () => HTMLElement | undefined;
   actions: TTSActions;
   player: AudioStore;
   settings: TTSPluginSettingsStore;
@@ -14,8 +17,6 @@ export interface TTSControlMenuProps {
   showAutoscroll?: boolean;
 }
 
-const MIN_SPEED = 0.5;
-const MAX_SPEED = 2.5;
 const SPEED_STEP = 0.1;
 
 /**
@@ -26,6 +27,8 @@ const SPEED_STEP = 0.1;
 export const TTSControlMenuContent = observer(
   ({
     actions,
+    sink,
+    readerHost,
     player,
     settings,
     onClose,
@@ -80,6 +83,16 @@ export const TTSControlMenuContent = observer(
                 onClick={() => actions.next()}
                 disabled={!active}
               />
+              {sink && active && readerHost && (
+                <IconButton
+                  icon="target"
+                  label="Toggle Focus Reader"
+                  onClick={() => {
+                    onClose();
+                    toggleFocusReader({ player, sink, settings }, readerHost());
+                  }}
+                />
+              )}
               <IconButton
                 icon="square"
                 label="Stop"
@@ -129,8 +142,8 @@ export const TTSControlMenuContent = observer(
                 type="range"
                 className="tts-menu-slider"
                 aria-label="Playback speed"
-                min={MIN_SPEED}
-                max={MAX_SPEED}
+                min={MIN_PLAYBACK_SPEED}
+                max={MAX_PLAYBACK_SPEED}
                 step={SPEED_STEP}
                 value={speed}
                 onChange={handleSpeedChange}

@@ -1,3 +1,5 @@
+export * from "./models/wordTiming";
+export { wordSpans } from "./models/focusTimings";
 export * from "./marketing";
 export * from "./models/azure";
 export * from "./models/elevenlabs";
@@ -26,4 +28,5 @@ export * from "./player/onMultiTextChanged";
 export * from "./util/Minhash";
 export * from "./util/audioProcessing";
 export { default as cleanMarkup } from "./util/cleanMarkdown";
+export * from "./util/http";
 export * from "./util/misc";

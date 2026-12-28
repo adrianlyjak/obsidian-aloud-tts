@@ -1,7 +1,7 @@
 import * as mobx from "mobx";
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
 import { AudioCache, memoryStorage } from "./AudioCache";
-import { AudioSink, DecodedAudioData } from "./AudioSink";
+import { AudioSink, DecodedAudioData, MediaRange } from "./AudioSink";
 import { AudioStore, loadAudioStore } from "./AudioStore";
 import { TTSModel, TTSModelOptions } from "../models/tts-model";
 import { DEFAULT_SETTINGS, TTSPluginSettings } from "./TTSPluginSettings";
@@ -9,7 +9,11 @@ import { ActiveAudioText } from "./ActiveAudioText";
 import { createAudioSystem } from "./AudioSystem";
 import { AudioTextOptions } from "./AudioTextChunk";
 import { ChunkLoader } from "./ChunkLoader";
-import { FakeAudioSink, createTestModel } from "../test-utils";
+import {
+  FakeAudioSink,
+  createTestModel,
+  emptyDecodedAudioData,
+} from "../test-utils";
 
 vi.mock("obsidian", () => ({
   requestUrl: vi.fn(),
@@ -147,6 +151,97 @@ describe("AudioStore", () => {
       await vi.advanceTimersByTimeAsync(duration * 1000);
       expect(active.position).toEqual(-1);
       expect(active.isPlaying).toEqual(false);
+    });
+
+    test.each([0.93, 1.07])(
+      "keeps the playback clock across 100 chunks when decoded duration is %s",
+      async (duration: number): Promise<void> => {
+        vi.useFakeTimers();
+        const sink: AudioSink = new FakeAudioSink({
+          decodeAudioData: async (): Promise<DecodedAudioData> => ({
+            ...emptyDecodedAudioData,
+            duration,
+          }),
+        });
+        let appended = 0;
+        sink.appendMedia = async (): Promise<MediaRange> => {
+          const start = appended++;
+          return { start, end: start + 1 };
+        };
+        const settings = mobx.observable({
+          ...DEFAULT_SETTINGS,
+          playbackSpeed: 5,
+        });
+        const text = Array.from(
+          { length: 100 },
+          (_, index: number): string => `Section number ${index}.`,
+        ).join(" ");
+        const active = await createActiveTrack(
+          { text },
+          { audioSink: sink, ttsSettings: settings },
+        );
+        await vi.advanceTimersByTimeAsync(1);
+        for (let i = 0; i < 100; i++) {
+          expect(active.position).toBe(i);
+          expect(active.currentChunk?.timelineStartSeconds).toBe(i);
+          expect(active.currentChunk?.duration).toBe(1);
+          if (i === 50) {
+            mobx.runInAction((): void => {
+              settings.playbackSpeed = 2;
+            });
+            await vi.advanceTimersByTimeAsync(1);
+          }
+          sink.currentTime = i + 1;
+          await vi.advanceTimersByTimeAsync(1000 / settings.playbackSpeed);
+        }
+        expect(appended).toBe(100);
+        expect(active.position).toBe(-1);
+      },
+    );
+
+    test("holds the current chunk through a stall and resumes on the media boundary", async (): Promise<void> => {
+      vi.useFakeTimers();
+      const sink: AudioSink = new FakeAudioSink();
+      let end = 0;
+      sink.appendMedia = async (): Promise<MediaRange> => ({
+        start: end,
+        end: ++end,
+      });
+      const active = await createActiveTrack(
+        { text: "First sentence. Second sentence." },
+        { audioSink: sink },
+      );
+      await vi.advanceTimersByTimeAsync(1);
+      sink.currentTime = 0.94;
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(active.position).toBe(0);
+      sink.currentTime = 1;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(active.position).toBe(1);
+    });
+
+    test("does not append a chunk twice when pausing during a write or waiting on waveform data", async (): Promise<void> => {
+      vi.useFakeTimers();
+      const sink: AudioSink = new FakeAudioSink({
+        decodeAudioData: (): Promise<DecodedAudioData> =>
+          new Promise<DecodedAudioData>(() => {}),
+      });
+      const append = vi.fn(async (): Promise<MediaRange> => {
+        await new Promise<void>((resolve): void => {
+          setTimeout(resolve, 100);
+        });
+        return { start: 0, end: 1 };
+      });
+      sink.appendMedia = append;
+      const active = await createActiveTrack({}, { audioSink: sink });
+      await vi.advanceTimersByTimeAsync(30);
+      active.pause();
+      await vi.advanceTimersByTimeAsync(10);
+      active.play();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(append).toHaveBeenCalledTimes(1);
+      expect(active.currentChunk?.timelineEndSeconds).toBe(1);
+      expect(active.currentChunk?.decodedAudio).toBeUndefined();
     });
 
     test("should switch out the queue when the settings change", async () => {

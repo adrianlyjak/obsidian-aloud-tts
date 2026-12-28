@@ -1,5 +1,5 @@
 import { App, normalizePath } from "obsidian";
-import { AudioCache, hashAudioInputs } from "open-tts";
+import { AudioCache, hashAudioInputs, validTimings } from "open-tts";
 import { TTSModelOptions } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { AudioData, MediaFormat } from "open-tts";
@@ -70,7 +70,29 @@ export function obsidianFileVault(app: App): AudioCache {
         return null;
       } else {
         const data = await vault.adapter.readBinary(filepath);
-        return { data, format };
+        const audio: AudioData = { data, format };
+        try {
+          const path = filepath + ".timing.json";
+          if (await vault.adapter.exists(path)) {
+            const metadata: unknown = JSON.parse(
+              await vault.adapter.read(path),
+            );
+            if (
+              metadata &&
+              typeof metadata === "object" &&
+              "version" in metadata &&
+              "words" in metadata &&
+              "digest" in metadata &&
+              metadata.version === 1 &&
+              validTimings(text, metadata.words) &&
+              metadata.digest === (await audioDigest(data))
+            )
+              audio.wordTimings = metadata.words;
+          }
+        } catch {
+          // Corrupt or unavailable metadata must not invalidate playable audio.
+        }
+        return audio;
       }
     },
     async saveAudio(
@@ -86,6 +108,20 @@ export function obsidianFileVault(app: App): AudioCache {
         await vault.adapter.mkdir(normalizePath(`/${cachedir}`));
       }
       await vault.adapter.writeBinary(filepath, audio.data);
+      if (audio.wordTimings) {
+        try {
+          await vault.adapter.write(
+            filepath + ".timing.json",
+            JSON.stringify({
+              version: 1,
+              digest: await audioDigest(audio.data),
+              words: audio.wordTimings,
+            }),
+          );
+        } catch {
+          // Timing is an optional cache enhancement.
+        }
+      }
     },
     async expire(ageInMillis = 1000 * 60 * 60 * 8): Promise<void> {
       const exists = await vault.adapter.exists(normalizePath(`/${cachedir}`));
@@ -116,4 +152,11 @@ export function obsidianFileVault(app: App): AudioCache {
       return total;
     },
   };
+}
+
+async function audioDigest(data: ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }

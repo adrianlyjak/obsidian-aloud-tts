@@ -118,6 +118,30 @@ describe("ElevenLabs Model", () => {
       model: "eleven_multilingual_v2",
     };
 
+    it("uses character timing for opted-in playback", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json({
+          audio_base64: "UklGRg==",
+          alignment: {
+            characters: ["H", "i"],
+            character_start_times_seconds: [0.1, 0.2],
+          },
+        }),
+      );
+      const result = await elevenLabsCallTextToSpeech(
+        "Hi",
+        mockOptions,
+        { ...DEFAULT_SETTINGS, elevenlabs_wordTimings: true },
+        { requestWordTimings: true },
+      );
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining("/with-timestamps?"),
+        expect.anything(),
+      );
+      expect(result.wordTimings).toEqual([{ start: 0, end: 2, seconds: 0.1 }]);
+      expect(result.data.byteLength).toBe(4);
+    });
+
     it("should make correct API call for basic TTS request", async () => {
       const mockAudioBytes = new ArrayBuffer(1024);
       const mockResponse = {

@@ -1,6 +1,6 @@
 import * as mobx from "mobx";
 import { ActiveAudioText } from "./ActiveAudioText";
-import { AudioSink } from "./AudioSink";
+import { AudioSink, DecodedAudioData } from "./AudioSink";
 import { AudioSystem } from "./AudioSystem";
 import { AudioTextChunk } from "./AudioTextChunk";
 import { ChunkLoader } from "./ChunkLoader";
@@ -32,7 +32,7 @@ export class ChunkPlayer {
 
   private cancelDemand: { cancel: () => void } | undefined = undefined;
   private cancelMonitorText: { cancel: () => void } | undefined = undefined;
-  private cancelSettingsChange: { cancel: () => void } | undefined = undefined;
+  private pendingAppend: Promise<void> = Promise.resolve();
   private chunkLoader: ChunkLoader;
 
   constructor({
@@ -64,71 +64,92 @@ export class ChunkPlayer {
     this.playbackTimelineCursorSeconds = 0;
   }
 
-  private _chunkHasCurrentEpochTimeline(chunk: AudioTextChunk): boolean {
-    return (
-      chunk.timelineEpoch === this.playbackTimelineEpoch &&
-      chunk.timelineStartSeconds != null &&
-      chunk.timelineEndSeconds != null
-    );
+  private _loadAhead(
+    maxBufferAhead: number,
+    contextSize: number,
+  ): CancellablePromise<void> {
+    const active = this.activeAudioText;
+    const epoch = this.playbackTimelineEpoch;
+    let cancelled = false;
+    const stopped = (): boolean =>
+      cancelled ||
+      this.isDestroyed ||
+      epoch !== this.playbackTimelineEpoch ||
+      this.system.audioStore.activeText !== active;
+    const load = async (): Promise<void> => {
+      // A pause or chunk transition can replace this loop during an append.
+      // Let that write publish its timeline before choosing another chunk.
+      await this.pendingAppend;
+      while (!stopped()) {
+        this.chunkLoader.expireBefore(active.position);
+        const next = await loadCheck(
+          this.system,
+          this.chunkLoader,
+          maxBufferAhead,
+          stopped,
+          contextSize,
+        );
+        if (!next || stopped()) return;
+        const [chunk, audio] = next;
+        this.pendingAppend = this._appendChunk(chunk, audio, epoch).catch(
+          (error: Error): void => {
+            if (epoch === this.playbackTimelineEpoch && chunk.audio === audio)
+              chunk.setFailed(error);
+          },
+        );
+        await this.pendingAppend;
+        if (chunk.failed) return;
+      }
+    };
+    return CancellablePromise.cancelFn(load(), (): void => {
+      cancelled = true;
+    });
   }
 
-  private _assignTimelineForChunk(
-    activeText: ActiveAudioText,
-    position: number,
-    duration: number,
-  ): { timelineStartSeconds: number; timelineEpoch: number } {
-    const chunk = activeText.audio.chunks[position];
-    if (chunk && this._chunkHasCurrentEpochTimeline(chunk)) {
-      this.playbackTimelineCursorSeconds = Math.max(
+  private async _appendChunk(
+    chunk: AudioTextChunk,
+    audio: AudioData,
+    epoch: number,
+  ): Promise<void> {
+    const { audioSink } = this.system;
+    const active = this.activeAudioText;
+    const chunks = active.audio.chunks;
+    const current = (): boolean =>
+      epoch === this.playbackTimelineEpoch && chunk.audio === audio;
+    const range = await audioSink.appendMedia(
+      audio.data.slice(0),
+      chunk === chunks[chunks.length - 1],
+    );
+    if (!current()) return;
+    if (range) {
+      chunk.setTimeline(range, epoch);
+      this.playbackTimelineCursorSeconds = range.end;
+      // Decoding is only needed for the waveform when we have media timestamps.
+      void audioSink
+        .decodeAudioData(audio.data)
+        .then((decoded: DecodedAudioData): void => {
+          if (current() && chunks.indexOf(chunk) >= active.position - 1) {
+            mobx.runInAction(() => {
+              chunk.decodedAudio = decoded;
+            });
+          }
+        })
+        .catch((): void => {
+          /* Playback can continue without a waveform. */
+        });
+    } else {
+      const decoded = await audioSink.decodeAudioData(audio.data);
+      if (!current()) return;
+      chunk.setDecodedAudioData(
+        decoded,
         this.playbackTimelineCursorSeconds,
-        chunk.timelineEndSeconds!,
+        epoch,
       );
-      return {
-        timelineStartSeconds: chunk.timelineStartSeconds!,
-        timelineEpoch: this.playbackTimelineEpoch,
-      };
+      this.playbackTimelineCursorSeconds += decoded.duration;
     }
 
-    const previousChunk = activeText.audio.chunks[position - 1];
-    if (
-      previousChunk &&
-      previousChunk.timelineEpoch === this.playbackTimelineEpoch &&
-      previousChunk.timelineEndSeconds != null
-    ) {
-      const timelineStartSeconds = previousChunk.timelineEndSeconds;
-      this.playbackTimelineCursorSeconds = Math.max(
-        this.playbackTimelineCursorSeconds,
-        timelineStartSeconds + duration,
-      );
-      return {
-        timelineStartSeconds,
-        timelineEpoch: this.playbackTimelineEpoch,
-      };
-    }
-
-    const nextChunk = activeText.audio.chunks[position + 1];
-    if (
-      nextChunk &&
-      nextChunk.timelineEpoch === this.playbackTimelineEpoch &&
-      nextChunk.timelineStartSeconds != null
-    ) {
-      const timelineStartSeconds = Math.max(
-        0,
-        nextChunk.timelineStartSeconds - duration,
-      );
-      this.playbackTimelineCursorSeconds = Math.max(
-        this.playbackTimelineCursorSeconds,
-        timelineStartSeconds + duration,
-      );
-      return {
-        timelineStartSeconds,
-        timelineEpoch: this.playbackTimelineEpoch,
-      };
-    }
-
-    const timelineStartSeconds = this.playbackTimelineCursorSeconds;
-    this.playbackTimelineCursorSeconds += duration;
-    return { timelineStartSeconds, timelineEpoch: this.playbackTimelineEpoch };
+    pruneEvictedChunkState(active, audioSink, this.chunkLoader);
+    releaseDecodedAudioBehindPosition(active);
   }
 
   _shouldBeActive(): boolean {
@@ -161,7 +182,6 @@ export class ChunkPlayer {
     };
 
     while (!this.isDestroyed) {
-      const foreground = this._shouldBeActive();
       this.cancelDemand?.cancel();
       this.cancelDemand = undefined;
       this.cancelMonitorText?.cancel();
@@ -185,50 +205,30 @@ export class ChunkPlayer {
         toReset = undefined;
       }
 
+      if (this.isDestroyed) return;
+      const foreground = this._shouldBeActive();
       this.cancelDemand = foreground
-        ? loadCheckLoop(
-            this.system,
-            this.chunkLoader,
-            BUFFER_AHEAD,
-            CHUNK_CONTEXT_SIZE,
-            (activeText, position, duration) =>
-              this._assignTimelineForChunk(activeText, position, duration),
-          )
+        ? this._loadAhead(BUFFER_AHEAD, CHUNK_CONTEXT_SIZE)
         : undefined;
       this.cancelMonitorText = loopMonitorTextForChanges();
-      this.cancelSettingsChange = this._whenSettingsChange().thenCancellable(
-        () => {
-          toReset = { all: true };
-        },
-      );
-      const [start, end] = getLoadedRange(this.activeAudioText);
       const transitionType = await this._onAudioAudioChanged(foreground);
 
       if (transitionType === "position-changed") {
         const position = this.activeAudioText.position;
-        if (start <= position && position <= end) {
-          const targetChunk = this.activeAudioText.audio.chunks[position];
-          const timelineStart = targetChunk?.timelineStartSeconds;
-          if (
-            targetChunk &&
-            this._chunkHasCurrentEpochTimeline(targetChunk) &&
-            timelineStart != null
-          ) {
-            // Seek directly to the chunk's monotonic timeline start.
-            this.system.audioSink.currentTime = timelineStart;
-          } else {
-            toReset = { all: true };
-            await this._clearAudio();
-            continue;
-          }
-          // wait for seeking event to fire, otherwise seek will fire next iteration
-          await this.system.audioSink.waitForSeeking();
+        const target = this.activeAudioText.audio.chunks[position];
+        const sink = this.system.audioSink;
+        const start = target?.timelineStartSeconds;
+        if (
+          target?.audio &&
+          target.timelineEpoch === this.playbackTimelineEpoch &&
+          start != null &&
+          start >= (sink.bufferedStart ?? 0)
+        ) {
+          sink.currentTime = start;
+          await sink.waitForSeeking();
         } else {
-          toReset = { all: true };
-          // hard immediate reset if the position is outside the bounds of the loaded audio
           await this._clearAudio();
-          this.cancelDemand?.cancel();
-
+          toReset = undefined;
           while (true) {
             // debounce the updates to the position
             const result = await CancellablePromise.race([
@@ -243,8 +243,18 @@ export class ChunkPlayer {
             this.system.audioSink.pause();
           }
         }
-      } else if (transitionType === "chunk-complete") {
-        this.activeAudioText.goToNext();
+      } else if (
+        transitionType === "chunk-complete" ||
+        (transitionType === "play-paused" &&
+          foreground &&
+          this.system.audioSink.ended)
+      ) {
+        // At high rates the media element can finish before the chunk timer fires.
+        if (this.system.audioSink.ended) {
+          this.activeAudioText.setPosition(-1);
+        } else {
+          this.activeAudioText.goToNext();
+        }
         if (this.activeAudioText.position === -1) {
           this.system.audioSink.pause();
           await this._clearAudio();
@@ -277,15 +287,13 @@ export class ChunkPlayer {
             toReset = { all: true };
           }
         }
-      } else if (transitionType === "play-paused") {
-        // just reset the loop to re-watch the state
+      } else if (transitionType === "settings-changed") {
+        toReset = { all: true };
       }
     }
   }
 
   _deactivate() {
-    this.cancelSettingsChange?.cancel();
-    this.cancelSettingsChange = undefined;
     this.cancelDemand?.cancel();
     this.cancelDemand = undefined;
     this.cancelMonitorText?.cancel();
@@ -302,7 +310,8 @@ export class ChunkPlayer {
     this._deactivate();
   }
 
-  async _clearAudio() {
+  async _clearAudio(): Promise<void> {
+    this.cancelDemand?.cancel();
     this._rotateTimelineEpoch();
     this._clearChunks();
     this.chunkLoader.expireBefore();
@@ -336,7 +345,7 @@ export class ChunkPlayer {
     const baseline = this.system.audioSink.currentTime;
     return this.system.audioSink.waitForSeeking().thenCancellable(() => {
       const newTime = this.system.audioSink.currentTime;
-      if (Math.abs(newTime - baseline) < 0.5) {
+      if (newTime === baseline) {
         // Spurious event (e.g. from clearMedia or chunk loading) — re-listen
         return this._whenSeeked();
       }
@@ -399,7 +408,7 @@ const whenCurrentChunkDonePlaying = (
   if (!chunk) {
     return CancellablePromise.resolve();
   }
-  let lastCurrentTime: number | undefined;
+  let previousTime: number | undefined;
   const innerLoop = (): CancellablePromise<void> => {
     if (!active.isPlaying) {
       return CancellablePromise.resolve();
@@ -412,12 +421,9 @@ const whenCurrentChunkDonePlaying = (
       return CancellablePromise.delay(100).thenCancellable(() => innerLoop());
     }
     const currentTime = audioSink.currentTime;
-    const hasNotProgressed = lastCurrentTime && currentTime === lastCurrentTime;
-    lastCurrentTime = currentTime;
     const remaining = chunkEnd - currentTime;
-    // frequently seems to report lower duration before the reported total duration, so
-    // this is necessary otherwise it will stall
-    if (remaining <= 0.1 || (hasNotProgressed && remaining < 1)) {
+    // A stalled media clock is not evidence that the next chunk has started.
+    if (remaining <= 0.001 || audioSink.ended) {
       return CancellablePromise.resolve();
     }
     const speed = settings.playbackSpeed;
@@ -425,7 +431,11 @@ const whenCurrentChunkDonePlaying = (
     const playbackChanged = CancellablePromise.from(
       mobx.when(() => settings.playbackSpeed !== speed),
     );
-    const delayPromise = CancellablePromise.delay(playbackMultiple);
+    const stalled = previousTime === currentTime;
+    previousTime = currentTime;
+    const delayPromise = CancellablePromise.delay(
+      Math.max(stalled ? 50 : 8, playbackMultiple),
+    );
     return CancellablePromise.race([
       playbackChanged,
       delayPromise,
@@ -515,7 +525,11 @@ export function getPositionAccordingToPlayback(
     if (audioPosition < chunkStart) {
       return { type: "BeforeLoaded", position: Math.max(0, position - 1) };
     }
-    if (audioPosition <= chunkEnd) {
+    if (
+      audioPosition < chunkEnd ||
+      (audioPosition === chunkEnd &&
+        loaded[i + 1]?.chunk.timelineStartSeconds !== chunkEnd)
+    ) {
       return { type: "Position", position };
     }
   }
@@ -568,7 +582,9 @@ function getChunkPositionForTimelineTime(
     ) {
       if (
         timeSeconds >= chunk.timelineStartSeconds &&
-        timeSeconds <= chunk.timelineEndSeconds
+        (timeSeconds < chunk.timelineEndSeconds ||
+          (timeSeconds === chunk.timelineEndSeconds &&
+            chunks[i + 1]?.timelineStartSeconds !== timeSeconds))
       ) {
         return i;
       }
@@ -684,80 +700,18 @@ const loadCheck = async (
   let audio: AudioData;
   try {
     audio = await chunkLoader.load(text, modelOpts, context);
-  } catch (e) {
-    chunk.setFailed(e);
-    throw e;
-  }
-
-  if (isCancelled()) {
+  } catch (error: unknown) {
+    if (!isCancelled()) {
+      chunk.setFailed(
+        error instanceof Error ? error : new Error("Audio loading failed"),
+      );
+    }
     return;
-  } else {
-    chunk.setLoaded(audio);
-    return [chunk, audio] as const;
   }
-};
 
-const loadCheckLoop = (
-  system: AudioSystem,
-  chunkLoader: ChunkLoader,
-  maxBufferAhead: number,
-  audioContextChunks: number,
-  assignTimeline: (
-    activeText: ActiveAudioText,
-    position: number,
-    duration: number,
-  ) => { timelineStartSeconds: number; timelineEpoch: number },
-): CancellablePromise<void> => {
-  let cancelled = false;
-  const inner = (): Promise<void> => {
-    // TODO - this process is not great between here and the loadCheck.
-    // There's been some race conditions related to the current position.
-    const position = nextToLoad(system.audioStore.activeText!, maxBufferAhead);
-    chunkLoader.expireBefore(system.audioStore.activeText!.position);
-    return loadCheck(
-      system,
-      chunkLoader,
-      maxBufferAhead,
-      () => cancelled,
-      audioContextChunks,
-    ).then((maybe) => {
-      const activeText = system.audioStore.activeText;
-      if (maybe && activeText && position !== null && !cancelled) {
-        const [chunk, result] = maybe;
-        chunk.setLoaded(result);
-        // Clone the buffer before appending to prevent detachment during decodeAudioData
-        const bufferForAppend = result.data.slice(0);
-        return system.audioSink
-          .appendMedia(bufferForAppend)
-          .then(() => system.audioSink.decodeAudioData(result.data))
-          .then((buff) => {
-            const chunk = activeText.audio.chunks[position];
-            if (chunk.audio) {
-              const timeline = assignTimeline(
-                activeText,
-                position,
-                buff.duration,
-              );
-              activeText.audio.chunks[position].setDecodedAudioData(
-                buff,
-                timeline.timelineStartSeconds,
-                timeline.timelineEpoch,
-              );
-              pruneEvictedChunkState(activeText, system.audioSink, chunkLoader);
-              releaseDecodedAudioBehindPosition(activeText);
-            } else {
-              chunk.reset(); // something interrupted, so reset
-            }
-          })
-          .then(() => inner());
-      } else {
-        return Promise.resolve();
-      }
-    });
-  };
-  return CancellablePromise.cancelFn(inner(), () => {
-    cancelled = true;
-  });
+  if (isCancelled()) return;
+  chunk.setLoaded(audio);
+  return [chunk, audio];
 };
 
 function monitorTextForChanges(

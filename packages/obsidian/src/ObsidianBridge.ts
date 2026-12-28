@@ -9,12 +9,13 @@ import {
   Notice,
   Setting,
   TFile,
+  View,
   loadPdfJs,
 } from "obsidian";
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IsPlaying } from "./components/ObsidianIsPlaying";
-import { AudioStore } from "open-tts";
+import { AudioStore, ReaderNote } from "open-tts";
 import { hashString } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { TTSEditorBridge } from "@open-tts/ui";
@@ -26,6 +27,8 @@ export interface ObsidianBridgeSpecifics {
 export interface ObsidianBridge
   extends TTSEditorBridge,
     ObsidianBridgeSpecifics {
+  readerNote(): ReaderNote | undefined;
+  readerHost(): HTMLElement | undefined;
   canPlayDetachedAudio: boolean;
   // Obsidian-specific methods beyond the shared interface
   triggerSelection: (
@@ -402,6 +405,49 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       });
   }
 
+  private noteAt(
+    file: TFile | null,
+    editor: Editor,
+    start: number,
+  ): ReaderNote | undefined {
+    if (!file) return;
+    const headings = this.app.metadataCache.getFileCache(file)?.headings ?? [];
+    return {
+      name: file.basename,
+      start,
+      headings: headings.map(({ level, heading, position }) => ({
+        level,
+        title: heading,
+        offset: editor.posToOffset({
+          line: position.start.line,
+          ch: position.start.col,
+        }),
+      })),
+    };
+  }
+
+  readerNote(): ReaderNote | undefined {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return;
+    const { editor, file } = view;
+    return this.noteAt(
+      file,
+      editor,
+      editor.posToOffset(editor.getCursor("from")),
+    );
+  }
+
+  readerHost(): HTMLElement | undefined {
+    const content = this.app.workspace
+      .getActiveViewOfType(View)
+      ?.containerEl.querySelector<HTMLElement>(":scope > .view-content");
+    if (!content) return;
+    const editor = this.focusedEditor?.dom;
+    return editor && content.contains(editor) && editor.getClientRects().length
+      ? editor
+      : content;
+  }
+
   playSelection(): void {
     const pdfView = this.getActivePdfView();
     if (pdfView) {
@@ -544,6 +590,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
         player
           .startPlayer({
             text: selection,
+            note: this.noteAt(file, editor, start),
             filename:
               [file?.path, file?.name].filter((x) => x).join("/") || "Untitled",
             start,

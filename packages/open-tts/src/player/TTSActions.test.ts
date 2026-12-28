@@ -188,8 +188,16 @@ describe("TTSActions", () => {
       expect(settings.setSpeed).toHaveBeenCalledWith(0.9);
     });
 
+    it("stops at 5x even when starting between shortcut steps", () => {
+      settings = createMockSettings(4.95);
+      actions = createTTSActions(player, settings, bridge);
+      expect(actions.canSpeedUp()).toBe(true);
+      actions.speedUp();
+      expect(settings.setSpeed).toHaveBeenCalledWith(5);
+    });
+
     it("canSpeedUp should return false at max speed", () => {
-      settings = createMockSettings(2.5);
+      settings = createMockSettings(5);
       actions = createTTSActions(player, settings, bridge);
       expect(actions.canSpeedUp()).toBe(false);
     });
@@ -201,7 +209,7 @@ describe("TTSActions", () => {
     });
 
     it("speedUp should not increase when at max", () => {
-      settings = createMockSettings(2.5);
+      settings = createMockSettings(5);
       actions = createTTSActions(player, settings, bridge);
       actions.speedUp();
       expect(settings.setSpeed).not.toHaveBeenCalled();

@@ -82,6 +82,60 @@ describe("PlayerView", () => {
     expect(document.body).toBeTruthy();
   });
 
+  it("shares speeds through 5x between the toolbar and Focus Reader", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { player } = await renderPlayerView({ readerHost: host });
+    fireEvent.click(screen.getByText("1x"));
+    const slider = screen.getByRole("slider", { name: "Playback speed" });
+    expect(slider.getAttribute("max")).toBe("5");
+    fireEvent.change(slider, { target: { value: "4.95" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open Focus Reader" }));
+    const picker = screen.getByRole("combobox", { name: "Playback speed" });
+    expect((picker as HTMLSelectElement).value).toBe("4.95");
+    fireEvent.change(picker, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Exit Focus Reader" }));
+    expect(screen.getByText("5x")).toBeTruthy();
+    host.remove();
+    player.destroy();
+  });
+
+  it("switches the current pane in place and keeps autoscroll independent", async () => {
+    const host = document.createElement("div");
+    const editor = document.createElement("div");
+    editor.className = "cm-scroller";
+    host.append(editor);
+    document.body.append(host);
+    const onPlaySelection = vi.fn();
+    const { player } = await renderPlayerView({
+      readerHost: host,
+      onPlaySelection,
+      onSaveDocumentAudio: vi.fn(),
+    });
+    const autoscroll = player.autoScrollEnabled;
+    const click = (name: string): void => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    click("Open Focus Reader");
+    const reader = screen.getByRole("region", { name: "Focus Reader" });
+    expect(host.contains(reader)).toBe(true);
+    // Obsidian displays aria-label text as a tooltip across the entire pane.
+    expect(host.querySelector('[aria-label="Focus Reader"]')).toBeNull();
+    expect(editor.inert).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(player.autoScrollEnabled).toBe(autoscroll);
+    click("Exit Focus Reader");
+    expect(host.childElementCount).toBe(1);
+    expect(editor.inert).toBe(false);
+    expect(onPlaySelection).not.toHaveBeenCalled();
+    click("More");
+    expect(
+      screen.queryByRole("menuitem", { name: /focus reader/i }),
+    ).toBeNull();
+    host.remove();
+    player.destroy();
+  });
+
   it("keeps document export out of the permanent toolbar", async () => {
     await renderPlayerView({
       onSaveDocumentAudio: vi.fn(),

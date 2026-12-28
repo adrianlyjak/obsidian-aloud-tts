@@ -1,12 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const openAiApiKey = process.env.OPENAI_API_KEY;
-if (!openAiApiKey) {
-  throw new Error(
-    "OPENAI_API_KEY is required for Playwright e2e tests. Set it in your environment before running `pnpm e2e`.",
-  );
-}
-
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",

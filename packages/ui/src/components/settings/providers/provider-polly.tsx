@@ -1,7 +1,11 @@
 import { observer } from "mobx-react-lite";
 import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
-import { OptionSelectSetting, TextInputSetting } from "../setting-components";
+import {
+  CheckboxSetting,
+  OptionSelectSetting,
+  TextInputSetting,
+} from "../setting-components";
 import { ApiKeyComponent } from "../api-key-component";
 import {
   listPollyVoices,
@@ -18,6 +22,13 @@ export const PollySettings = observer(
         <PollyRegionComponent store={store} />
         <PollyEngineComponent store={store} />
         <PollyVoiceComponent store={store} />
+        <CheckboxSetting
+          name="Focus Reader Timing"
+          description="Request word timing for Focus Reader. Each new playback chunk makes an additional billable Polly request."
+          store={store}
+          provider="polly"
+          fieldName="polly_wordTimings"
+        />
       </>
     );
   },

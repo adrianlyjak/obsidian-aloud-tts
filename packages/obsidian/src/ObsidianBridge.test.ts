@@ -351,6 +351,7 @@ describe("ObsidianBridge", () => {
 
       async function setup() {
         const mockApp = {
+          metadataCache: { getFileCache: () => null },
           workspace: {
             activeLeaf: null as unknown,
             activeEditor: null as unknown,

@@ -46,6 +46,16 @@ describe("TTSPluginSettingsTab", () => {
     expect(screen.getByText("Model Provider")).toBeDefined();
     expect(screen.getByRole("button", { name: /play/i })).toBeDefined();
 
+    const supported = screen
+      .getAllByRole("option", { name: /Focus supported/ })
+      .map((option) => option.textContent);
+    expect(supported).toEqual(
+      expect.arrayContaining([
+        "AWS Polly — Focus supported",
+        "ElevenLabs — Focus supported",
+      ]),
+    );
+
     // Switch through all providers to maximize coverage
     for (const provider of modelProviders) {
       await act(async () => {

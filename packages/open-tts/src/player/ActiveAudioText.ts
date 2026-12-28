@@ -186,6 +186,7 @@ export function buildTrack(
   return observable({
     id: randomId(),
     filename: opts.filename,
+    note: opts.note,
     friendlyName:
       opts.filename +
       ": " +

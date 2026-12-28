@@ -1,3 +1,4 @@
+import { webReaderNote } from "./readerNote";
 import { EditorView } from "@codemirror/view";
 import { AudioStore } from "open-tts";
 import { TTSEditorBridge } from "@open-tts/ui";
@@ -54,6 +55,7 @@ export class WebBridgeImpl implements WebObsidianBridge {
     if (text.trim()) {
       this.store.startPlayer({
         filename: "editor.md",
+        note: webReaderNote(this.activeEditor),
         text,
         start,
         end,

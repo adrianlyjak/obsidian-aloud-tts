@@ -27,7 +27,7 @@ You can also configure a custom API endpoint if you have an OpenAI compatible AP
 
 **Listen immediately:** Audio is streamed sentence-by-sentence. Jump back and forth by skipping by sentence.
 
-**Variable Speeds:** On device playback rate adjustor for improved audio quality.
+**Variable Speeds:** Adjust playback from 0.5× to 5× on your device.
 
 <img src="docs/public/variable-speeds.png" width="200" ></img>
 
@@ -44,6 +44,18 @@ You can also configure a custom API endpoint if you have an OpenAI compatible AP
 <img src="docs/public/commands.png" width="300" ></img>
 
 **OS Integration:** Integrates with your mobile phone to play while locked. Pause/Play with OS controls on desktop.
+
+### Focus Reader
+
+Select text and choose **Aloud → Read selection silently in Focus Reader** from the command palette. Press Play to read without an API key. The pace menu controls words per minute, with extra time for punctuation. Opening silent reading pauses any active narration.
+
+For audio, click the **target** beside the autoscroll eye in the player toolbar, or use **Toggle Focus Reader** from the command palette. The reader takes the place of the note in that pane. Click the target again to return to your note. With a supported provider, switch between **Word**, **Phrase** and **Sentence** while listening. Word and Phrase show only the current word or phrase. Sentence shows the current sentence with the spoken word highlighted. Pause and use the arrow keys to step through timed units. Escape closes the reader and leaves narration running.
+
+Choose **ORP** to highlight one letter as a focus point. Word aligns that letter with the center guides. Phrase keeps one cue near the middle of the group. Sentence highlights a letter in the current word without moving the sentence. If text needs more room, the guides disappear so you can read the whole line. ORP starts off and the reader remembers your choice.
+
+The line above the passage shows the note name and current heading path. On narrow panes, parent headings collapse to their level labels. Hover over the path to see the full titles.
+
+Providers that include word timestamps with audio support all three views automatically. ElevenLabs and AWS Polly users can enable **Focus Reader Timing** in their provider settings. Polly makes an extra billable request for each new playback chunk when enabled. Exports skip those timing requests. When enabled, Focus Reader uses provider timestamps first. For older cached audio or sections without usable timestamps, it estimates pacing locally from punctuation and section duration. Highlights and sentence jumps can be approximate in these sections. Other providers show the current section. Opening the reader does not regenerate audio.
 
 ### Alternate TTS Models
 

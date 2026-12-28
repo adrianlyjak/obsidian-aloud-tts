@@ -15,6 +15,8 @@ export const createMockObsidianBridge = () => ({
   activeEditor: undefined,
   focusedEditor: undefined,
   activeObsidianEditor: undefined,
+  readerNote: () => undefined,
+  readerHost: () => undefined,
   canPlayDetachedAudio: false,
   detachedAudio: false,
   triggerSelection: vi.fn(),

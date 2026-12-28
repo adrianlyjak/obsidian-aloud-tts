@@ -342,3 +342,26 @@ dialog::backdrop {
   border-radius: 4px;
   color: var(--error-color);
 }
+
+.web-tts-editor-container > .cm-editor[data-tts-reading] {
+  height: 100%;
+}
+
+.web-tts-app-root[data-focus-reader] {
+  height: 100dvh;
+}
+
+.tts-focus {
+  --background-primary: var(--bg-primary);
+  --background-secondary: var(--bg-tertiary);
+  --background-modifier-border: var(--border-secondary);
+  --background-modifier-hover: #383c42;
+  --interactive-accent: #176bb2;
+  --interactive-accent-hover: #196fba;
+  --text-on-accent: #fff;
+  --text-normal: #f2f2f2;
+  --text-muted: #b1b4ba;
+  --text-highlight-bg: #314860;
+  --tts-orp-color: #ffa4ad;
+  color-scheme: dark;
+}

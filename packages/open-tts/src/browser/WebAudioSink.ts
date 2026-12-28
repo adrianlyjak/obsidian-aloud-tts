@@ -1,5 +1,10 @@
 import * as mobx from "mobx";
-import { AudioSink, DecodedAudioData, TrackStatus } from "../player/AudioSink";
+import {
+  AudioSink,
+  DecodedAudioData,
+  MediaRange,
+  TrackStatus,
+} from "../player/AudioSink";
 import { CancellablePromise } from "../player/CancellablePromise";
 
 type WindowWithManagedMediaSource = Window & {
@@ -13,11 +18,16 @@ export class WebAudioSink implements AudioSink {
   _lastActivePlayPosition = 0;
   _audio: HTMLAudioElement;
   private _sourceBuffer: SourceBuffer;
+  private mediaSource?: MediaSource;
   private _objectUrl: string | undefined;
   _isPlaying = false;
 
   get audioElement(): HTMLAudioElement {
     return this._audio;
+  }
+
+  get ended(): boolean {
+    return this._audio.ended;
   }
 
   get bufferedStart(): number | undefined {
@@ -65,6 +75,7 @@ export class WebAudioSink implements AudioSink {
     const sourceBuffer = audioSource.addSourceBuffer("audio/mpeg");
     await onceBuffUpdateEnd(sourceBuffer);
     const sink = new WebAudioSink(audio, sourceBuffer);
+    sink.mediaSource = audioSource;
     sink._objectUrl = objectUrl;
     return sink;
   }
@@ -156,18 +167,37 @@ export class WebAudioSink implements AudioSink {
     this._updateTrackStatus();
   }
 
-  async appendMedia(data: ArrayBuffer): Promise<void> {
+  async appendMedia(
+    data: ArrayBuffer,
+    finalChunk = false,
+  ): Promise<MediaRange | undefined> {
     await onceBuffUpdateEnd(this._sourceBuffer);
     const buffered = this._sourceBuffer.buffered;
-    if (buffered.length > 0) {
-      this._sourceBuffer.timestampOffset = buffered.end(buffered.length - 1);
-      await onceBuffUpdateEnd(this._sourceBuffer);
-    }
+    const start = buffered.length ? buffered.end(buffered.length - 1) : 0;
+    this._sourceBuffer.timestampOffset = start;
     this._sourceBuffer.appendBuffer(data);
     await onceBuffUpdateEnd(this._sourceBuffer);
+    // MP3 padding can be trimmed differently by decodeAudioData and MediaSource.
+    // Read both boundaries on the playback clock before evicting old frames.
+    const appended = this._sourceBuffer.buffered;
+    const last = appended.length - 1;
+    const end = last >= 0 ? appended.end(last) : 0;
+    const range =
+      end > start
+        ? { start: Math.max(start, appended.start(last)), end }
+        : undefined;
     await this._evictOldBufferData();
+    // At high rates Chromium can wait for more data before playing the last words.
+    if (
+      finalChunk &&
+      this.mediaSource?.readyState === "open" &&
+      !this._sourceBuffer.updating
+    ) {
+      this.mediaSource.endOfStream();
+    }
     this.loopCheckCompletion();
     this._updateTrackStatus();
+    return range;
   }
 
   private static readonly MAX_BUFFER_BEHIND_SECS = 60;
@@ -197,7 +227,9 @@ export class WebAudioSink implements AudioSink {
   }
 
   async clearMedia(): Promise<void> {
-    if (this._sourceBuffer.buffered.length > 0) {
+    await onceBuffUpdateEnd(this._sourceBuffer);
+    const buffered = this._sourceBuffer.buffered;
+    if (buffered.length > 0) {
       const wasZero = this._audio.currentTime === 0;
       let seekComplete: CancellablePromise<void> | undefined;
       if (!wasZero) {
@@ -210,7 +242,7 @@ export class WebAudioSink implements AudioSink {
           ).thenCancellable(() => undefined);
         }
       }
-      this._sourceBuffer.remove(0, this._sourceBuffer.buffered.end(0));
+      this._sourceBuffer.remove(0, buffered.end(buffered.length - 1));
       await onceBuffUpdateEnd(this._sourceBuffer);
       this._sourceBuffer.timestampOffset = 0;
       await onceBuffUpdateEnd(this._sourceBuffer);

@@ -1,5 +1,9 @@
 import { TTSCodeMirror } from "./TTSCodemirror";
-import { createPlayerSynchronizer } from "@open-tts/ui";
+import {
+  toggleFocusReader,
+  closeFocusReader,
+  createPlayerSynchronizer,
+} from "@open-tts/ui";
 
 import { MarkdownView, Plugin, addIcon } from "obsidian";
 import { REGISTRY } from "open-tts";
@@ -19,8 +23,10 @@ import {
 import { ObsidianBridge, ObsidianBridgeImpl } from "./ObsidianBridge";
 import { configurableAudioCache } from "./ObsidianPlayer";
 import { AudioTextContext, TTSModel, TTSModelOptions } from "open-tts";
+import { setHttpFetch } from "open-tts";
 import { TTSEditorAction } from "./TTSEditorAction";
 import { DetachedPlayerHost } from "./components/DetachedPlayer";
+import { requestUrlFetch } from "./util/requestUrlFetch";
 
 // standard lucide.dev icon, but for some reason not working as a ribbon icon without registering it
 // https://lucide.dev/icons/audio-lines
@@ -48,7 +54,28 @@ export default class TTSPlugin extends Plugin {
     return this.system.audioSink;
   }
 
+  private toggleReader(selection?: string): void {
+    toggleFocusReader(
+      {
+        player: this.player,
+        settings: this.settings,
+        sink: this.audio,
+        selection,
+        getNote: () => this.bridge.readerNote(),
+        getSelection: () =>
+          this.app.workspace.activeEditor?.editor?.getSelection() ?? "",
+        onPlaySelection: () => this.bridge.playSelection(),
+      },
+      this.bridge.readerHost(),
+    );
+  }
+
   async onload() {
+    // Route provider HTTP requests through requestUrl to avoid CORS limits
+    const previousFetch = setHttpFetch(requestUrlFetch);
+    this.register(() => {
+      setHttpFetch(previousFetch);
+    });
     await this.loadSettings();
 
     // add right click menu to play selection
@@ -64,6 +91,14 @@ export default class TTSPlugin extends Plugin {
               });
             });
         });
+        if (editor.getSelection().trim()) {
+          menu.addItem((item) =>
+            item
+              .setTitle(`${MARKETING_NAME}: Read selection silently`)
+              .setIcon("book-open")
+              .onClick(() => this.toggleReader(editor.getSelection())),
+          );
+        }
         menu.addItem((item) => {
           item
             .setTitle(`${MARKETING_NAME}: Paste text to audio`)
@@ -84,6 +119,22 @@ export default class TTSPlugin extends Plugin {
         });
       }),
     );
+
+    this.addCommand({
+      id: "focus-reader",
+      name: "Toggle Focus Reader",
+      callback: () => this.toggleReader(),
+    });
+    this.addCommand({
+      id: "silent-focus-reader",
+      name: "Read selection silently in Focus Reader",
+      editorCheckCallback: (checking, editor) => {
+        const selection = editor.getSelection();
+        if (!selection.trim()) return false;
+        if (!checking) this.toggleReader(selection);
+        return true;
+      },
+    });
 
     // Also add a command that can perform the same play selection.
     // This will always initiate new audio.
@@ -162,14 +213,15 @@ export default class TTSPlugin extends Plugin {
       },
     });
 
+    const actions = createTTSActions(this.player, this.settings, this.bridge);
     this.addCommand({
       id: "increase-playback-speed",
       name: "Increase playback speed",
       checkCallback: (checking) => {
         if (checking) {
-          return this.settings.settings.playbackSpeed < 2.5;
+          return actions.canSpeedUp();
         }
-        this.settings.setSpeed(this.settings.settings.playbackSpeed + 0.1);
+        actions.speedUp();
       },
     });
 
@@ -178,9 +230,9 @@ export default class TTSPlugin extends Plugin {
       name: "Decrease playback speed",
       checkCallback: (checking) => {
         if (checking) {
-          return this.settings.settings.playbackSpeed > 0.5;
+          return actions.canSpeedDown();
         }
-        this.settings.setSpeed(this.settings.settings.playbackSpeed - 0.1);
+        actions.speedDown();
       },
     });
 
@@ -267,6 +319,7 @@ export default class TTSPlugin extends Plugin {
   }
 
   onunload() {
+    closeFocusReader(this.player);
     this.detachedPlayerHost?.destroy();
     this.mediaSession?.destroy();
     this.editorAction?.destroy();

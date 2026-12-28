@@ -1,9 +1,15 @@
+import { FocusReaderButton } from "./FocusReader";
 import { observer } from "mobx-react-lite";
 import * as React from "react";
 import { MARKETING_NAME, TTSPluginSettingsStore } from "open-tts";
 import { AudioSink } from "open-tts";
-import { AudioStore } from "open-tts";
-import { createTTSActions } from "open-tts";
+import { AudioStore, ReaderNote } from "open-tts";
+import {
+  createTTSActions,
+  MIN_PLAYBACK_SPEED,
+  MAX_PLAYBACK_SPEED,
+  PLAYBACK_SPEED_STEP,
+} from "open-tts";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { IconButton, Spinner } from "./IconButton";
 import { ToolbarOverflowMenu } from "./ToolbarOverflowMenu";
@@ -23,6 +29,9 @@ export interface PlayerViewProps {
   shouldShow: boolean | (() => boolean);
   isMobilePhone: boolean | (() => boolean);
   audioElement?: HTMLAudioElement;
+  readerHost?: HTMLElement;
+  getNote?: () => ReaderNote | undefined;
+  getSelection?: () => string;
   onOpenSettings: () => void;
   onPlaySelection: () => void;
   onExportSelectionAudio?: () => void;
@@ -39,6 +48,9 @@ export const PlayerView = observer(
     shouldShow,
     isMobilePhone,
     audioElement,
+    readerHost,
+    getNote,
+    getSelection,
     onOpenSettings,
     onPlaySelection,
     onExportSelectionAudio,
@@ -102,6 +114,17 @@ export const PlayerView = observer(
               onClick={() => actions.toggleAutoscroll()}
               highlight={player.autoScrollEnabled}
             />
+            {readerHost && (
+              <FocusReaderButton
+                host={readerHost}
+                getNote={getNote}
+                player={player}
+                settings={settings}
+                sink={sink}
+                onPlaySelection={onPlaySelection}
+                getSelection={getSelection}
+              />
+            )}
             <EditPlaybackSpeedButton settings={settings} />
           </div>
         )}
@@ -257,9 +280,10 @@ const EditPlaybackSpeedButton: React.FC<{
             {/* <div style={{ margin: "0.5rem" }}> */}
             <input
               type="range"
-              min="0.5"
-              max="2.5"
-              step="0.05"
+              aria-label="Playback speed"
+              min={MIN_PLAYBACK_SPEED}
+              max={MAX_PLAYBACK_SPEED}
+              step={PLAYBACK_SPEED_STEP}
               value={settings.settings.playbackSpeed}
               onChange={(e) => settings.setSpeed(parseFloat(e.target.value))}
             />
