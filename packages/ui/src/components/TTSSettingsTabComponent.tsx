@@ -378,10 +378,7 @@ const CacheDuration: React.FC<{
           {isConfirming ? (
             <>
               <button onClick={confirmClear}>Cancel</button>
-              <button
-                style={{ backgroundColor: "var(--background-modifier-error)" }}
-                onClick={clearStorage}
-              >
+              <button className="mod-warning" onClick={clearStorage}>
                 Delete
               </button>
             </>
