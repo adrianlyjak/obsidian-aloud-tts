@@ -110,22 +110,24 @@
 }
 
 .tts-audio-status-error {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   display: flex;
   align-items: center;
   justify-content: left;
+  gap: 0.33rem;
 }
 
 .tts-audio-status-error-text {
-  /* marginLeft: `${spacer}`, */
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   background-color: rgba(var(--background-modifier-error-rgb), 0.5);
   font-style: italic;
   font-size: var(--font-ui-small);
-  padding: 0.15rem;
+  padding: 0.15rem 0.35rem;
   border-radius: var(--radius-s);
 }
 
@@ -250,7 +252,7 @@
 }
 .tts-audio-status-error-icon {
   display: inline-flex;
-  padding-right: 0.33rem;
+  flex-shrink: 0;
   justify-content: center;
   align-items: center;
 }
@@ -351,25 +353,71 @@
 }
 
 .tts-settings-error-container {
-  display: flex;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: var(--size-4-4);
+}
+
+.tts-settings-error-container:empty {
+  display: none;
 }
 
 .tts-settings-error-container details {
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-s);
-  background-color: var(--background-primary-alt);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
 }
 
-.tts-settings-error-container summary:hover {
+.tts-settings-error-container summary {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
   cursor: pointer;
+  list-style: none;
 }
 
-.tts-settings-error-container summary > div {
-  display: inline-flex;
-  flex-direction: row;
-  float: right;
-  width: calc(100% - 1rem);
+.tts-settings-error-container summary::-webkit-details-marker {
+  display: none;
+}
+
+.tts-settings-error-container summary::before {
+  content: "▸";
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.tts-settings-error-container details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.tts-settings-error-summary {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--size-2-2) var(--size-4-3);
+}
+
+.tts-error-details {
+  margin-top: var(--size-4-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tts-error-details pre {
+  margin: var(--size-4-2) 0 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .tts-error-input {
