@@ -2,21 +2,94 @@ import * as React from "react";
 import { DecodedAudioData } from "open-tts";
 
 const BAR_COUNT = 6;
+const FFT_SIZE = 256;
 const MIN_SCALE = 0.16;
-const FRAME_SECONDS = 0.01;
-const WINDOW_SECONDS = 0.016;
-const BAR_SPACING_SECONDS = 0.04;
-const ATTACK_TAU_MS = 15;
-const RELEASE_TAU_MS = 65;
-const DYNAMIC_RANGE_DB = 22;
-const SILENCE_RMS_THRESHOLD = 3e-4;
+const ATTACK_TAU_MS = 18;
+const RELEASE_TAU_MS = 85;
+const ENV_RANGE_DB = 26;
+const BAND_RANGE_DB = 24;
+const PRE_EMPHASIS_HZ = 340;
 
 // Diamond silhouette so the center rises boldly above tapered outer wings.
-const BAR_ENVELOPE = [0.42, 0.72, 1.0, 1.0, 0.72, 0.42];
-const BAR_OFFSETS_SECONDS = Array.from(
-  { length: BAR_COUNT },
-  (_, i) => (i - (BAR_COUNT - 1) / 2) * BAR_SPACING_SECONDS,
-);
+const BAR_ENVELOPE = [0.48, 0.76, 1.0, 1.0, 0.76, 0.48];
+
+// Center-out contiguous vocal formant bands (Hz) so each bar reacts in place
+// to real speech tonality with zero blind spots while left/right stay balanced:
+//   0: upper F2/F3 ("ee", "ay")   1: upper F1 ("ah")   2: F0 (vocal chest)
+//   3: lower F1 ("oh", "oo")      4: core F2 ("eh")    5: F3 / crisp consonants
+const BANDS_HZ: ReadonlyArray<readonly [number, number]> = [
+  [1800, 2700],
+  [540, 1000],
+  [100, 280],
+  [280, 540],
+  [1000, 1800],
+  [2700, 4000],
+];
+
+// Precomputed tables for zero-allocation 256-point in-place radix-2 FFT
+const HANN = new Float32Array(FFT_SIZE);
+const BIT_REV = new Uint16Array(FFT_SIZE);
+for (let i = 0; i < FFT_SIZE; i++) {
+  HANN[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)));
+  let rev = 0;
+  for (let bit = 0; bit < 8; bit++) {
+    rev = (rev << 1) | ((i >> bit) & 1);
+  }
+  BIT_REV[i] = rev;
+}
+
+const COS_TABLE = new Float32Array(FFT_SIZE / 2);
+const SIN_TABLE = new Float32Array(FFT_SIZE / 2);
+for (let i = 0; i < FFT_SIZE / 2; i++) {
+  const angle = (-2 * Math.PI * i) / FFT_SIZE;
+  COS_TABLE[i] = Math.cos(angle);
+  SIN_TABLE[i] = Math.sin(angle);
+}
+
+function fftInPlace(re: Float32Array, im: Float32Array): void {
+  for (let i = 0; i < FFT_SIZE; i++) {
+    const j = BIT_REV[i];
+    if (j > i) {
+      const tr = re[i];
+      re[i] = re[j];
+      re[j] = tr;
+      const ti = im[i];
+      im[i] = im[j];
+      im[j] = ti;
+    }
+  }
+  for (let size = 2; size <= FFT_SIZE; size <<= 1) {
+    const half = size >> 1;
+    const step = FFT_SIZE / size;
+    for (let start = 0; start < FFT_SIZE; start += size) {
+      for (let k = 0; k < half; k++) {
+        const twIdx = k * step;
+        const wr = COS_TABLE[twIdx];
+        const wi = SIN_TABLE[twIdx];
+        const even = start + k;
+        const odd = even + half;
+        const tr = wr * re[odd] - wi * im[odd];
+        const ti = wr * im[odd] + wi * re[odd];
+        re[odd] = re[even] - tr;
+        im[odd] = im[even] - ti;
+        re[even] += tr;
+        im[even] += ti;
+      }
+    }
+  }
+}
+
+function percentile(
+  values: number[],
+  fraction: number,
+  fallback: number,
+): number {
+  if (values.length === 0) {
+    return fallback;
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * fraction)];
+}
 
 export interface AudioVisualizerProps {
   audioElement: HTMLAudioElement;
@@ -51,58 +124,6 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
   return <div className={className} ref={(x) => (ref.current = x)}></div>;
 };
 
-// Precompute a 10ms normalized loudness envelope once per chunk, calibrated to
-// this clip's 90th-percentile voiced level with a soft tanh ceiling.
-function buildVoiceEnvelope(
-  channel: Float32Array,
-  sampleRate: number,
-): Float32Array {
-  if (channel.length === 0 || sampleRate <= 0) {
-    return new Float32Array(0);
-  }
-
-  const stepSamples = Math.max(1, Math.floor(sampleRate * FRAME_SECONDS));
-  const winSamples = Math.max(1, Math.floor(sampleRate * WINDOW_SECONDS));
-  const halfWin = winSamples >> 1;
-  const frameCount = Math.ceil(channel.length / stepSamples);
-  const envDb = new Float32Array(frameCount);
-  const activeDb: number[] = [];
-
-  for (let f = 0; f < frameCount; f++) {
-    const center = f * stepSamples;
-    const start = Math.max(0, center - halfWin);
-    const end = Math.min(channel.length, start + winSamples);
-    let sumSq = 0;
-    let count = 0;
-    for (let i = start; i < end; i += 2) {
-      const sample = channel[i];
-      sumSq += sample * sample;
-      count++;
-    }
-    const rms = count > 0 ? Math.sqrt(sumSq / count) : 0;
-    const db = 20 * Math.log10(rms + 1e-7);
-    envDb[f] = db;
-    if (rms > SILENCE_RMS_THRESHOLD) {
-      activeDb.push(db);
-    }
-  }
-
-  if (activeDb.length === 0) {
-    return new Float32Array(frameCount);
-  }
-
-  activeDb.sort((a, b) => a - b);
-  const ceilingDb = Math.max(-36, activeDb[Math.floor(activeDb.length * 0.9)]);
-  const floorDb = ceilingDb - DYNAMIC_RANGE_DB;
-  const envelope = new Float32Array(frameCount);
-
-  for (let f = 0; f < frameCount; f++) {
-    const linear = Math.max(0, (envDb[f] - floorDb) / DYNAMIC_RANGE_DB);
-    envelope[f] = Math.tanh(Math.pow(linear, 1.55) * 1.45);
-  }
-  return envelope;
-}
-
 export function attachVisualizationToDom(
   container: HTMLElement,
   audioElement: HTMLAudioElement,
@@ -111,12 +132,95 @@ export function attachVisualizationToDom(
 ): {
   destroy: () => void;
 } {
-  const envelope = buildVoiceEnvelope(
-    decodedAudio.getChannelData(0),
-    decodedAudio.sampleRate,
-  );
-  const lastFrameIndex = envelope.length - 1;
+  const sampleRate = decodedAudio.sampleRate;
+  const channel = decodedAudio.getChannelData(0);
+  // Target ~12kHz effective rate (6kHz Nyquist, 21.3ms window, 46.9Hz/bin)
+  const stride = Math.max(1, Math.round(sampleRate / 12000));
+  const effRate = sampleRate / stride;
+  const preAlpha = Math.exp((-2 * Math.PI * PRE_EMPHASIS_HZ) / effRate);
+  const maxBin = FFT_SIZE / 2 - 1;
+  const bandBins = BANDS_HZ.map(([loHz, hiHz]): [number, number] => {
+    const start = Math.max(
+      1,
+      Math.min(maxBin, Math.floor((loHz * FFT_SIZE) / effRate)),
+    );
+    const end = Math.max(
+      start,
+      Math.min(maxBin, Math.floor((hiHz * FFT_SIZE) / effRate)),
+    );
+    return [start, end];
+  });
+
+  // Pre-allocate working buffers once so animation frames never allocate
+  const re = new Float32Array(FFT_SIZE);
+  const im = new Float32Array(FFT_SIZE);
+  const bandDb = new Float32Array(BAR_COUNT);
   const smoothed = new Float32Array(BAR_COUNT).fill(MIN_SCALE);
+  const norm = 2 / FFT_SIZE;
+
+  function analyzeAt(position: number, outBandDb: Float32Array): number {
+    if (position < 0 || position >= channel.length) {
+      return -120;
+    }
+    const available = Math.min(
+      FFT_SIZE,
+      Math.floor((channel.length - position) / stride),
+    );
+    if (available < 32) {
+      return -120;
+    }
+
+    let rmsSq = 0;
+    let prev = position >= stride ? channel[position - stride] : 0;
+    for (let i = 0; i < available; i++) {
+      const sample = channel[position + i * stride];
+      rmsSq += sample * sample;
+      re[i] = (sample - preAlpha * prev) * HANN[i];
+      im[i] = 0;
+      prev = sample;
+    }
+    for (let i = available; i < FFT_SIZE; i++) {
+      re[i] = 0;
+      im[i] = 0;
+    }
+
+    fftInPlace(re, im);
+
+    for (let b = 0; b < BAR_COUNT; b++) {
+      const [startBin, endBin] = bandBins[b];
+      let power = 0;
+      for (let k = startBin; k <= endBin; k++) {
+        const rk = re[k] * norm;
+        const ik = im[k] * norm;
+        power += rk * rk + ik * ik;
+      }
+      outBandDb[b] = 10 * Math.log10(power + 1e-12);
+    }
+    return 20 * Math.log10(Math.sqrt(rmsSq / FFT_SIZE) + 1e-7);
+  }
+
+  // Sparse one-time calibration so the visualizer fits any voice's pitch and volume
+  const sliceCount = Math.min(
+    48,
+    Math.max(12, Math.floor(channel.length / Math.max(1, sampleRate * 0.08))),
+  );
+  const rmsSamples: number[] = [];
+  const bandSamples: number[][] = Array.from({ length: BAR_COUNT }, () => []);
+  const maxStart = Math.max(1, channel.length - FFT_SIZE * stride);
+  for (let k = 0; k < sliceCount; k++) {
+    const pos = Math.floor(((k + 0.5) / sliceCount) * maxStart);
+    const rmsDb = analyzeAt(pos, bandDb);
+    if (rmsDb > -52) {
+      rmsSamples.push(rmsDb);
+      for (let b = 0; b < BAR_COUNT; b++) {
+        bandSamples[b].push(bandDb[b]);
+      }
+    }
+  }
+  const envCeilDb = Math.max(-36, percentile(rmsSamples, 0.88, -18));
+  const bandCeilDb = bandSamples.map((samples) =>
+    Math.max(envCeilDb - 52, percentile(samples, 0.86, envCeilDb - 36)),
+  );
 
   const bars = Array.from({ length: BAR_COUNT }, () => {
     const bar = document.createElement("div");
@@ -129,21 +233,6 @@ export function attachVisualizationToDom(
   let frameId: ReturnType<typeof requestAnimationFrame> | undefined;
   let lastFrameMs = performance.now();
 
-  function sampleEnvelope(seconds: number): number {
-    if (lastFrameIndex < 0) {
-      return 0;
-    }
-    const idx = seconds / FRAME_SECONDS;
-    if (idx < 0 || idx > lastFrameIndex) {
-      return 0;
-    }
-    const i0 = Math.floor(idx);
-    if (i0 >= lastFrameIndex) {
-      return envelope[lastFrameIndex];
-    }
-    return envelope[i0] + (envelope[i0 + 1] - envelope[i0]) * (idx - i0);
-  }
-
   function draw(now: number = performance.now()): void {
     frameId = requestAnimationFrame(draw);
 
@@ -151,13 +240,30 @@ export function attachVisualizationToDom(
     lastFrameMs = now;
     const attackAlpha = 1 - Math.exp(-dt / ATTACK_TAU_MS);
     const releaseAlpha = 1 - Math.exp(-dt / RELEASE_TAU_MS);
-    const elapsed = audioElement.currentTime - timelineStartSeconds;
-    const active = !audioElement.paused && lastFrameIndex >= 0;
+
+    let voiceGate = 0;
+    if (!audioElement.paused && channel.length > 0 && sampleRate > 0) {
+      const position = Math.floor(
+        (audioElement.currentTime - timelineStartSeconds) * sampleRate,
+      );
+      const rmsDb = analyzeAt(position, bandDb);
+      const envLin = Math.max(
+        0,
+        (rmsDb - (envCeilDb - ENV_RANGE_DB)) / ENV_RANGE_DB,
+      );
+      voiceGate = Math.tanh(envLin * 1.9);
+    }
 
     for (let b = 0; b < BAR_COUNT; b++) {
-      const level = active
-        ? sampleEnvelope(elapsed + BAR_OFFSETS_SECONDS[b])
-        : 0;
+      let level = 0;
+      if (voiceGate > 0) {
+        const bandLin = Math.max(
+          0,
+          (bandDb[b] - (bandCeilDb[b] - BAND_RANGE_DB)) / BAND_RANGE_DB,
+        );
+        const tone = Math.tanh(Math.pow(bandLin, 1.3) * 1.6);
+        level = voiceGate * (0.08 + 0.92 * tone);
+      }
       const target = MIN_SCALE + (1 - MIN_SCALE) * (level * BAR_ENVELOPE[b]);
       const prev = smoothed[b];
       const next =

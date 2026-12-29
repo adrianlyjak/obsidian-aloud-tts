@@ -22,14 +22,19 @@ function makeDecodedAudio(
   };
 }
 
-function makeTone(
+function makeHarmonicSignal(
   sampleRate: number,
   seconds: number,
-  amplitude: number,
+  components: Array<[number, number]>,
 ): Float32Array {
   const samples = new Float32Array(Math.floor(sampleRate * seconds));
   for (let i = 0; i < samples.length; i++) {
-    samples[i] = amplitude * Math.sin((2 * Math.PI * 260 * i) / sampleRate);
+    const t = i / sampleRate;
+    let v = 0;
+    for (const [hz, amp] of components) {
+      v += amp * Math.sin(2 * Math.PI * hz * t);
+    }
+    samples[i] = v;
   }
   return samples;
 }
@@ -71,7 +76,7 @@ describe("AudioVisualizer", () => {
     ).toHaveLength(0);
   });
 
-  it("shapes voiced audio into a centered diamond silhouette and adapts to quiet voices", () => {
+  it("shapes multi-formant speech into a balanced diamond silhouette even for quiet voices", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -80,7 +85,15 @@ describe("AudioVisualizer", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const sampleRate = 48000;
-    const samples = makeTone(sampleRate, 0.8, 0.08);
+    const samples = makeHarmonicSignal(sampleRate, 0.8, [
+      [215, 0.05],
+      [470, 0.035],
+      [870, 0.022],
+      [1520, 0.014],
+      [2350, 0.009],
+      [3500, 0.006],
+    ]);
+
     const audio = { currentTime: 0.4, paused: false } as HTMLAudioElement;
     const decoded = makeDecodedAudio(sampleRate, samples);
 
@@ -102,18 +115,18 @@ describe("AudioVisualizer", () => {
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
 
-    // Center rises strongly above shoulders and outer wings (diamond, never a square)
-    expect(scales[2]).toBeGreaterThan(0.8);
-    expect(scales[3]).toBeGreaterThan(0.8);
-    expect(scales[2]).toBeGreaterThan(scales[1] + 0.12);
-    expect(scales[1]).toBeGreaterThan(scales[0] + 0.12);
-    // Symmetric left vs right on steady audio
-    expect(Math.abs(scales[0] - scales[5])).toBeLessThan(0.02);
-    expect(Math.abs(scales[1] - scales[4])).toBeLessThan(0.02);
-    expect(Math.abs(scales[2] - scales[3])).toBeLessThan(0.02);
+    const leftMean = (scales[0] + scales[1] + scales[2]) / 3;
+    const rightMean = (scales[3] + scales[4] + scales[5]) / 3;
+
+    // Diamond silhouette: center rises above shoulders and outer wings
+    expect(scales[2]).toBeGreaterThan(0.75);
+    expect(scales[3]).toBeGreaterThan(0.75);
+    expect(scales[2]).toBeGreaterThan(scales[1] + 0.1);
+    expect(scales[1]).toBeGreaterThan(scales[0] + 0.1);
+    expect(Math.abs(leftMean - rightMean)).toBeLessThan(0.08);
   });
 
-  it("rolls syllable onsets across the bars in playback order", () => {
+  it("reacts in place to distinct vocal tonality across frequency bands", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -122,12 +135,14 @@ describe("AudioVisualizer", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const sampleRate = 24000;
-    const samples = new Float32Array(sampleRate); // 1s: silent 0..0.5s, voiced 0.5..1.0s
-    const voiced = makeTone(sampleRate, 0.5, 0.3);
-    samples.set(voiced, sampleRate / 2);
+    // First half: warm low fundamental (215Hz); second half: crisp upper presence (3500Hz)
+    const lowHalf = makeHarmonicSignal(sampleRate, 0.5, [[215, 0.25]]);
+    const highHalf = makeHarmonicSignal(sampleRate, 0.5, [[3500, 0.25]]);
+    const samples = new Float32Array(lowHalf.length + highHalf.length);
+    samples.set(lowHalf, 0);
+    samples.set(highHalf, lowHalf.length);
 
-    // At t = 0.45s, right bars (+60ms, +100ms) already see the incoming syllable while left bars see silence
-    const audio = { currentTime: 0.45, paused: false } as HTMLAudioElement;
+    const audio = { currentTime: 0.25, paused: false } as HTMLAudioElement;
     const decoded = makeDecodedAudio(sampleRate, samples);
 
     const { container } = render(
@@ -139,16 +154,26 @@ describe("AudioVisualizer", () => {
     );
 
     let now = performance.now();
-    for (let frame = 0; frame < 6; frame++) {
+    for (let frame = 0; frame < 10; frame++) {
       now += 16;
       scheduled?.(now);
     }
-
-    const scales = Array.from(
+    const lowScales = Array.from(
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
+    expect(lowScales[2]).toBeGreaterThan(0.75);
+    expect(lowScales[2]).toBeGreaterThan(lowScales[5] + 0.4);
 
-    expect(scales[4]).toBeGreaterThan(scales[1] + 0.2);
-    expect(scales[5]).toBeGreaterThan(scales[0] + 0.15);
+    // Move into the high-frequency segment: outer-right presence bar should rise while F0 center drops
+    audio.currentTime = 0.75;
+    for (let frame = 0; frame < 20; frame++) {
+      now += 16;
+      scheduled?.(now);
+    }
+    const highScales = Array.from(
+      container.querySelectorAll(".tts-audio-visualizer-bar"),
+    ).map(parseScaleY);
+    expect(highScales[5]).toBeGreaterThan(lowScales[5] + 0.15);
+    expect(highScales[2]).toBeLessThan(lowScales[2] - 0.35);
   });
 });
