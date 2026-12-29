@@ -4,7 +4,7 @@ import { TTSErrorInfo } from "./tts-model";
 
 export const OPENAI_REALTIME_TTS_MODEL = "gpt-realtime-2.1-mini";
 export const OPENAI_REALTIME_FLAGSHIP_MODEL = "gpt-realtime-2.1";
-export const OPENAI_REALTIME_MODELS = [
+const OPENAI_REALTIME_MODELS = [
   OPENAI_REALTIME_TTS_MODEL,
   OPENAI_REALTIME_FLAGSHIP_MODEL,
 ] as const;
@@ -111,9 +111,7 @@ export async function callOpenAIRealtimeSpeech(
     request.abort(new TTSErrorInfo("OpenAI Realtime speech request timed out"));
   }, REQUEST_TIMEOUT_MS);
 
-  const model = isOpenAIRealtimeModel(options.model)
-    ? options.model
-    : OPENAI_REALTIME_TTS_MODEL;
+  const model = options.model || OPENAI_REALTIME_TTS_MODEL;
 
   try {
     if (request.signal.aborted) throw request.signal.reason;
