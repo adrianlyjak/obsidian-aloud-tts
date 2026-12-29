@@ -45,7 +45,7 @@ export const ApiKeyComponent: React.FC<ApiKeyComponentProps> = observer(
     const onChange: React.ChangeEventHandler<HTMLInputElement> =
       React.useCallback(
         (v: React.ChangeEvent<HTMLInputElement>) => {
-          store.updateModelSpecificSettings(provider, {
+          void store.updateModelSpecificSettings(provider, {
             [fieldName]: v.target.value,
           });
         },

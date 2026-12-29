@@ -103,11 +103,11 @@ const AudioOptions: React.FC<{
         <select
           className="dropdown"
           value={store.settings.chunkType}
-          onChange={(e) =>
-            store.updateSettings({
+          onChange={(e) => {
+            void store.updateSettings({
               chunkType: e.target.value as "sentence" | "paragraph",
-            })
-          }
+            });
+          }}
         >
           <option value="sentence">Sentence</option>
           <option value="paragraph">Paragraph</option>
@@ -167,9 +167,9 @@ const ModelSwitcher: React.FC<{
         <OptionSelect
           options={modelProviders.map((v) => ({ label: labels[v], value: v }))}
           value={store.settings.modelProvider}
-          onChange={(v) =>
-            store.updateModelSpecificSettings(v as ModelProvider, {})
-          }
+          onChange={(v) => {
+            void store.updateModelSpecificSettings(v as ModelProvider, {});
+          }}
         />
       </div>
     </div>
@@ -220,7 +220,7 @@ const PlayerDisplayMode: React.FC<{
           onChange={(e) => {
             const value = e.target.value;
             if (isPlayerViewMode(value)) {
-              store.updateSettings({ showPlayerView: value });
+              void store.updateSettings({ showPlayerView: value });
             } else {
               console.error("invalid player view mode", value);
             }
@@ -254,11 +254,11 @@ const EditorActionButtonToggle: React.FC<{
           <input
             type="checkbox"
             checked={checked}
-            onChange={(e) =>
-              store.updateSettings({
+            onChange={(e) => {
+              void store.updateSettings({
                 showEditorActionButton: e.target.checked,
-              })
-            }
+              });
+            }}
           />
         </label>
       </div>
@@ -272,7 +272,7 @@ const CacheDuration: React.FC<{
 }> = observer(({ store, player }) => {
   const onChange: React.ChangeEventHandler<HTMLInputElement> =
     React.useCallback((v: React.ChangeEvent<HTMLInputElement>) => {
-      store.updateSettings({
+      void store.updateSettings({
         cacheDurationMillis: +v.target.value * 1000 * 60 * 60,
       });
     }, []);
@@ -306,14 +306,14 @@ const CacheDuration: React.FC<{
   }, []);
   const clearStorage = React.useCallback(() => {
     confirmClear();
-    player.clearStorage().then(() => {
+    void player.clearStorage().then(() => {
       setCacheSize({ loading: false, size: 0 });
     });
   }, []);
 
   const setCacheType: React.ChangeEventHandler<HTMLSelectElement> =
     React.useCallback((event) => {
-      store.updateSettings({
+      void store.updateSettings({
         cacheType: event.target.value as "local" | "vault",
       });
       setCacheSize({ loading: true, size: 0 });
@@ -432,7 +432,7 @@ const AudioExportDestinationComponent: React.FC<{
           onChange={(e) => {
             const value = e.target.value;
             if (isAudioExportDestination(value)) {
-              store.updateSettings({ audioExportDestination: value });
+              void store.updateSettings({ audioExportDestination: value });
             } else {
               console.error("invalid audio export destination", value);
             }
@@ -473,7 +473,7 @@ const AudioFolderComponent: React.FC<{
     React.useCallback(
       (v: React.ChangeEvent<HTMLInputElement>) => {
         const clean = cleanFolderName(v.target.value).trim();
-        store.updateSettings({ audioFolder: clean });
+        void store.updateSettings({ audioFolder: clean });
         setState({
           clean,
           external: state.external,
@@ -518,7 +518,7 @@ const TestVoiceComponent: React.FC<{
         return;
       }
       const filename = "sample";
-      player.startPlayer({
+      void player.startPlayer({
         text,
         filename,
         start: 0,

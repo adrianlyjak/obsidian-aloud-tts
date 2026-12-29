@@ -1,2 +1,6 @@
-npx lint-staged
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- 'packages/*.ts' 'packages/*.tsx' 'packages/**/*.ts' 'packages/**/*.tsx')
+if [ -n "$staged" ]; then
+  pnpm exec prettier --check $staged
+  pnpm exec eslint $staged
+fi
 pnpm run typecheck

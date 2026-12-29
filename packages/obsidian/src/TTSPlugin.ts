@@ -61,8 +61,8 @@ export default class TTSPlugin extends Plugin {
           item
             .setTitle(`${MARKETING_NAME}: Play selection`)
             .setIcon("play")
-            .onClick(async () => {
-              await this.bridge.triggerSelection(view.file, editor, {
+            .onClick(() => {
+              this.bridge.triggerSelection(view.file, editor, {
                 extendShort: true,
               });
             });
@@ -73,7 +73,7 @@ export default class TTSPlugin extends Plugin {
             .setIcon("clipboard")
             .onClick(async () => {
               const text = await navigator.clipboard.readText();
-              this.bridge.exportAudio(text, true);
+              await this.bridge.exportAudio(text, true);
             });
         });
         menu.addItem((item) => {
@@ -82,7 +82,7 @@ export default class TTSPlugin extends Plugin {
             .setIcon("file-audio")
             .onClick(async () => {
               const text = editor.getSelection();
-              this.bridge.exportAudio(text, false);
+              await this.bridge.exportAudio(text, false);
             });
         });
       }),
@@ -256,7 +256,7 @@ export default class TTSPlugin extends Plugin {
           this.player.disableAutoScroll();
         }
         // Persist the setting
-        this.settings.updateSettings({ autoScrollPlayerView: newValue });
+        void this.settings.updateSettings({ autoScrollPlayerView: newValue });
       },
     });
 

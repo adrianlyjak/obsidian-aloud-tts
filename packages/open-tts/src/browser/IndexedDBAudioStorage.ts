@@ -61,7 +61,7 @@ export class IndexedDBAudioStorage implements AudioCache {
   }
   async getStorageSize(): Promise<number> {
     await this.dbRequest;
-    const cursor = await this.db
+    const cursor = this.db
       .transaction("audioMetadata", "readonly")
       .objectStore("audioMetadata")
       .iterate();
@@ -88,13 +88,11 @@ export class IndexedDBAudioStorage implements AudioCache {
           lastread: now,
           size: buff.byteLength,
           hash,
-          format: got.format ?? ("mp3" as MediaFormat),
+          format: got.format ?? "mp3",
         } as const);
       await this.db.put("audioMetadata", { ...metadata, lastread: now });
     }
-    return got && buff
-      ? { data: buff, format: got.format ?? ("mp3" as MediaFormat) }
-      : null;
+    return got && buff ? { data: buff, format: got.format ?? "mp3" } : null;
   }
   async saveAudio(
     text: string,

@@ -327,12 +327,14 @@ export async function pluginSettingsStore(
         this.apiKeyValid = valid;
         this.apiKeyError = error;
       },
-      checkApiKey: debounce(async () => {
-        store.setApiKeyValidity(undefined, undefined);
-        const error = await REGISTRY[
-          store.settings.modelProvider
-        ].validateConnection(store.settings);
-        store.setApiKeyValidity(error ? false : true, error);
+      checkApiKey: debounce(() => {
+        void (async () => {
+          store.setApiKeyValidity(undefined, undefined);
+          const error = await REGISTRY[
+            store.settings.modelProvider
+          ].validateConnection(store.settings);
+          store.setApiKeyValidity(error ? false : true, error);
+        })();
       }, 500),
       migrateSettings: async (
         provider?: ModelProvider,
@@ -362,7 +364,7 @@ export async function pluginSettingsStore(
           optionsBefore.apiUri !== optionsAfter.apiUri ||
           providerBefore !== store.settings.modelProvider
         ) {
-          await store.checkApiKey();
+          store.checkApiKey();
         }
         await saveData(store.settings);
       },
@@ -380,7 +382,7 @@ export async function pluginSettingsStore(
         });
       },
       setSpeed(speed: number): void {
-        store.updateSettings({
+        void store.updateSettings({
           playbackSpeed: Math.round(speed * 20) / 20,
         });
       },

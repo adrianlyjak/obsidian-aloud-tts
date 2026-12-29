@@ -197,16 +197,21 @@ const EditPlaybackSpeedButton: React.FC<{
   // close the popover after 15 seconds of inactivity
   React.useEffect(() => {
     if (isOpen) {
-      const timeout = setTimeout(() => {
+      const timeout = window.setTimeout(() => {
         setIsOpen(false);
       }, 8000);
-      return () => clearTimeout(timeout);
+      return () => window.clearTimeout(timeout);
     }
     // reset the timeout when the playback speed changes
   }, [isOpen, settings.settings.playbackSpeed]);
 
   // Add event listener to close popover when clicking outside
   React.useEffect(() => {
+    const doc = popoverRef.current?.ownerDocument;
+    if (!isOpen || !doc) {
+      return;
+    }
+
     const handleClickOutside = (event: MouseEvent) => {
       if (
         popoverRef.current &&
@@ -216,12 +221,10 @@ const EditPlaybackSpeedButton: React.FC<{
       }
     };
 
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
+    doc.addEventListener("mousedown", handleClickOutside);
 
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      doc.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen]);
 

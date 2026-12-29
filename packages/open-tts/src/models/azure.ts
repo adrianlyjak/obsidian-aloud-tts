@@ -104,9 +104,14 @@ export async function listAzureVoices(
   );
 
   await validate200Azure(response);
-  const voices = await response.json();
+  const voices = (await response.json()) as Array<{
+    ShortName: string;
+    DisplayName: string;
+    Gender: string;
+    Locale: string;
+  }>;
 
-  return voices.map((voice: any) => ({
+  return voices.map((voice) => ({
     id: voice.ShortName,
     name: voice.DisplayName,
     gender: voice.Gender,
@@ -167,7 +172,7 @@ async function validate200Azure(response: Response) {
           },
         };
       }
-    } catch (ex) {
+    } catch {
       // Failed to parse JSON, use generic error
     }
 

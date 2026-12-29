@@ -29,17 +29,11 @@ export default defineConfig([
       },
     },
   },
-  // Keep Obsidian's blocking security, API compatibility, and directive rules
-  // at error severity while relaxing strict type-checked rules that the
-  // Obsidian directory scanner does not fail builds on.
+  // Relax only unsafe-* inference noise on JSON/mock boundaries while keeping
+  // Obsidian's security, API compatibility, directive, timer, and promise rules active.
   {
     files: ["**/*.ts", "**/*.tsx"],
     rules: {
-      "@typescript-eslint/await-thenable": "off",
-      "@typescript-eslint/no-base-to-string": "off",
-      "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-floating-promises": "off",
-      "@typescript-eslint/no-unnecessary-type-assertion": "off",
       "@typescript-eslint/no-unsafe-argument": "off",
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-call": "off",
@@ -49,40 +43,45 @@ export default defineConfig([
         "error",
         {
           args: "none",
-          caughtErrors: "none",
+          caughtErrors: "all",
+          caughtErrorsIgnorePattern: "^_",
           destructuredArrayIgnorePattern: "^_",
           varsIgnorePattern: "^_",
         },
       ],
-      "@typescript-eslint/prefer-promise-reject-errors": "off",
-      "@typescript-eslint/restrict-template-expressions": "off",
       "@typescript-eslint/unbound-method": "off",
-      "obsidianmd/no-misused-promises": "off",
     },
   },
-  // Platform-agnostic libraries, web demo, and test harnesses legitimately use
-  // standard Web APIs (fetch, localStorage, document.createElement, timers).
+  // Test files legitimately mock Obsidian globals, use `any` for partial mocks,
+  // and import devDependencies like vitest.
   {
-    files: [
-      "packages/open-tts/**/*.{ts,tsx}",
-      "packages/ui/**/*.{ts,tsx}",
-      "packages/web/**/*.{ts,tsx}",
-      "e2e/**/*.ts",
-      "*.ts",
-    ],
+    files: ["**/*.test.{ts,tsx}", "**/test-utils.ts", "test-setup.ts"],
     rules: {
+      "@typescript-eslint/no-base-to-string": "off",
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-unnecessary-type-assertion": "off",
       "import/no-extraneous-dependencies": "off",
-      "no-alert": "off",
       "no-restricted-globals": "off",
       "obsidianmd/prefer-active-doc": "off",
       "obsidianmd/prefer-create-el": "off",
       "obsidianmd/prefer-window-timers": "off",
     },
   },
+  // Platform-agnostic libraries, web demo, and Playwright harness cannot use
+  // Obsidian-only host APIs (requestUrl, App#loadLocalStorage, createEl).
   {
-    files: ["package.json"],
+    files: [
+      "packages/open-tts/**/*.{ts,tsx}",
+      "packages/ui/**/*.{ts,tsx}",
+      "packages/web/**/*.{ts,tsx}",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
+      "vitest.config.ts",
+    ],
     rules: {
-      "depend/ban-dependencies": "warn",
+      "no-restricted-globals": "off",
+      "obsidianmd/prefer-active-doc": "off",
+      "obsidianmd/prefer-create-el": "off",
     },
   },
 ]);

@@ -116,7 +116,7 @@ export function createTTSActions(
         player.disableAutoScroll();
       }
       // Persist the setting
-      settings.updateSettings({ autoScrollPlayerView: newValue });
+      void settings.updateSettings({ autoScrollPlayerView: newValue });
     },
 
     isPlaying(): boolean {

@@ -243,10 +243,10 @@ function delayWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   }
   return new Promise((resolve, reject) => {
     const onAbort = () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       reject(new DOMException("Aborted", "AbortError"));
     };
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
@@ -268,11 +268,11 @@ export function IntervalDaemon(
     interval: number;
   },
 ): IntervalDaemon {
-  let timer: undefined | ReturnType<typeof setInterval>;
+  let timer: number | undefined;
   const processor: IntervalDaemon = {
     stop: () => {
       if (timer) {
-        clearInterval(timer);
+        window.clearInterval(timer);
         timer = undefined;
       }
       return processor;
@@ -284,16 +284,16 @@ export function IntervalDaemon(
       let shouldContinue = true;
       try {
         shouldContinue = doWork();
-      } catch (ex) {
+      } catch {
         // Decide whether to stop or continue based on error? For now, assume continue.
         shouldContinue = true;
       }
       if (shouldContinue) {
-        timer = setInterval(() => {
+        timer = window.setInterval(() => {
           let shouldContinueInterval = true;
           try {
             shouldContinueInterval = doWork();
-          } catch (ex) {
+          } catch {
             // Decide whether to stop or continue based on error? For now, assume continue.
             shouldContinueInterval = true;
           }

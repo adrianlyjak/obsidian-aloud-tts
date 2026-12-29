@@ -35,16 +35,24 @@ export function createAudioSystem(
   opts: AsLazyBuilder<AudioSystem>,
 ): AudioSystem {
   const partial: Partial<Mutable<AudioSystem>> = {};
-  const proxy = new Proxy(
+  const setProp = <K extends keyof AudioSystem>(
+    prop: K,
+    proxy: AudioSystem,
+  ): AudioSystem[K] => {
+    const value = opts[prop](proxy);
+    partial[prop] = value;
+    return value;
+  };
+  const proxy: AudioSystem = new Proxy(
     {},
     {
       get(_, prop: keyof AudioSystem) {
         if (!partial[prop]) {
-          partial[prop] = opts[prop](proxy as AudioSystem) as any;
+          return setProp(prop, proxy);
         }
         return partial[prop];
       },
     },
-  );
-  return proxy as AudioSystem;
+  ) as AudioSystem;
+  return proxy;
 }

@@ -136,9 +136,21 @@ const validate200Hume = async (response: Response) => {
   await validate200(response, mapHumeError);
 };
 
+interface HumeErrorBody {
+  fault?: {
+    faultstring?: string;
+    detail?: { errorcode?: string };
+  };
+  status?: string | number;
+  error?: string;
+  message?: string;
+  code?: string;
+  path?: string;
+}
+
 const mapHumeError = (body: unknown): ErrorMessage | undefined => {
   try {
-    const response = body as any;
+    const response = body as HumeErrorBody;
 
     // Handle fault-based error format
     if (response.fault) {

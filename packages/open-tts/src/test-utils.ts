@@ -86,7 +86,7 @@ export class FakeAudioSink implements AudioSink {
     this.isPlaying = false;
   }
 
-  async restart(): Promise<void> {}
+  restart(): void {}
 
   async clearMedia(): Promise<void> {
     this.currentTime = 0;

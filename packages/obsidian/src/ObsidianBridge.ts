@@ -3,6 +3,7 @@ import * as mobx from "mobx";
 import {
   App,
   Editor,
+  ItemView,
   MarkdownFileInfo,
   MarkdownView,
   Modal,
@@ -126,10 +127,10 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       _onFileOpen: mobx.action,
       playDetached: mobx.action,
     });
-    this.app.workspace!.on("active-leaf-change", this._setFocusedEditor);
+    this.app.workspace.on("active-leaf-change", this._setFocusedEditor);
     this._setFocusedEditor();
-    this.app.workspace!.on("layout-change", this._onLayoutChange);
-    this.app.workspace!.on("file-open", this._onFileOpen);
+    this.app.workspace.on("layout-change", this._onLayoutChange);
+    this.app.workspace.on("file-open", this._onFileOpen);
   }
   isMobile: () => boolean = () => {
     // docs show this... types do not https://docs.obsidian.md/Plugins/Getting+started/Mobile+development
@@ -297,18 +298,15 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       this._playingIconRoot = null;
     }
 
-    const tabElement = (
-      editor?.leaf as
-        | (WorkspaceLeaf & { tabHeaderEl?: HTMLElement })
-        | undefined
-    )?.tabHeaderEl;
+    const leaf: (WorkspaceLeaf & { tabHeaderEl?: HTMLElement }) | undefined =
+      editor?.leaf;
+    const tabElement = leaf?.tabHeaderEl;
 
     if (tabElement) {
       const inner = tabElement.querySelector(".workspace-tab-header-inner");
       if (inner) {
         inner.querySelector(".tts-tab-playing-icon")?.remove();
-        const iconSpan = document.createElement("span");
-        iconSpan.className = "tts-tab-playing-icon";
+        const iconSpan = createSpan({ cls: "tts-tab-playing-icon" });
         this._playingIconRoot = createRoot(iconSpan);
         this._playingIconRoot.render(
           React.createElement(IsPlaying, {
@@ -357,7 +355,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
 
   _syncActiveViewType = () => {
     this.activeViewType =
-      this.app.workspace.activeLeaf?.view.getViewType() || null;
+      this.app.workspace.getActiveViewOfType(ItemView)?.getViewType() || null;
   };
 
   destroy: () => void = () => {
@@ -437,7 +435,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   }
 
   private getActivePdfView(): PdfFileView | null {
-    const view = this.app.workspace.activeLeaf?.view;
+    const view = this.app.workspace.getActiveViewOfType(ItemView);
     return isPdfFileView(view) ? view : null;
   }
 
@@ -578,20 +576,18 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
 export function isObsidianBridgeSpecifics(
   bridge: TTSEditorBridge,
 ): bridge is TTSEditorBridge & ObsidianBridgeSpecifics {
-  return (bridge as any).activeObsidianEditor !== undefined;
+  return "activeObsidianEditor" in bridge;
 }
 
 function triggerBrowserDownload(bytes: ArrayBuffer, filename: string): void {
   const blob = new Blob([bytes], { type: "audio/mpeg" });
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
+  const anchor = createEl("a", { attr: { href: url, download: filename } });
+  activeDocument.body.appendChild(anchor);
   anchor.click();
-  document.body.removeChild(anchor);
+  activeDocument.body.removeChild(anchor);
   // Defer revocation to give the browser time to start the download.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function openExportDestinationModal(

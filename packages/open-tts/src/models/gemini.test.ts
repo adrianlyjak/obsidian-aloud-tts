@@ -19,12 +19,14 @@ const mockGenerateContent = vi.fn();
 
 // Mock the Google GenAI module
 vi.mock("@google/genai", () => ({
-  GoogleGenAI: vi.fn(() => ({
-    models: {
-      list: mockList,
-      generateContent: mockGenerateContent,
-    },
-  })),
+  GoogleGenAI: vi.fn(function () {
+    return {
+      models: {
+        list: mockList,
+        generateContent: mockGenerateContent,
+      },
+    };
+  }),
 }));
 
 describe("Gemini Model", () => {
@@ -173,7 +175,7 @@ describe("Gemini Model", () => {
           const parsedJson = JSON.parse(jsonMatch[1]);
           expect(parsedJson).toHaveProperty("error");
           expect(parsedJson.error.message).toBe("API_KEY_INVALID");
-        } catch (e) {
+        } catch {
           // This test verifies the JSON structure, not actual parsing
         }
       }

@@ -22,8 +22,9 @@ export const CancellablePromise = {
   resolve<T = void>(value?: T): CancellablePromise<T> {
     return CancellablePromise.from<T>(Promise.resolve<T>(value!));
   },
-  reject(reason: any): CancellablePromise<unknown> {
-    return CancellablePromise.from(Promise.reject(reason));
+  reject(reason: unknown): CancellablePromise<unknown> {
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+    return CancellablePromise.from(Promise.reject(error));
   },
   cancelFn<T>(p: Promise<T>, cancel: () => void): CancellablePromise<T> {
     return Object.assign(p, {
@@ -42,8 +43,13 @@ export const CancellablePromise = {
     let downstream: { cancel: () => void } | undefined = undefined;
     const mapped = p.then((x) => {
       const result = fn(x);
-      if (result && typeof (result as any)["cancel"] === "function") {
-        downstream = result as any;
+      if (
+        result &&
+        typeof result === "object" &&
+        "cancel" in result &&
+        typeof result.cancel === "function"
+      ) {
+        downstream = result;
       }
       return result;
     });
@@ -54,14 +60,14 @@ export const CancellablePromise = {
     return CancellablePromise.cancelFn(mapped, comboCancel);
   },
   delay(duration: number): CancellablePromise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    let timer: number | undefined = undefined;
     return CancellablePromise.cancelFn(
       new Promise((resolve) => {
-        timer = setTimeout(resolve, duration);
+        timer = window.setTimeout(resolve, duration);
       }),
       () => {
         if (timer) {
-          clearTimeout(timer);
+          window.clearTimeout(timer);
         }
       },
     );
@@ -77,7 +83,7 @@ export const CancellablePromise = {
     return CancellablePromise.cancelFn(result, cancel);
   },
   deferred<T>(): Deferred<T> {
-    const result = {} as any as Deferred<T>;
+    const result = {} as Deferred<T>;
     let cancel = () => {};
     const promise = new Promise<T>((resolve, reject) => {
       result.resolve = resolve;
@@ -91,19 +97,21 @@ export const CancellablePromise = {
     target: T,
     eventName: string,
   ): CancellablePromise<E> {
-    let listener: ((event: E) => void) | undefined;
+    let listener: EventListener | undefined;
 
     const promise = new Promise<E>((resolve) => {
-      listener = (event: E) => {
-        resolve(event);
-        target.removeEventListener(eventName, listener as EventListener);
+      listener = (event: Event) => {
+        resolve(event as E);
+        if (listener) {
+          target.removeEventListener(eventName, listener);
+        }
       };
-      target.addEventListener(eventName, listener as EventListener);
+      target.addEventListener(eventName, listener);
     });
 
     const cancel = () => {
       if (listener) {
-        target.removeEventListener(eventName, listener as EventListener);
+        target.removeEventListener(eventName, listener);
       }
     };
 
@@ -114,6 +122,6 @@ export const CancellablePromise = {
 export type Deferred<T> = {
   promise: CancellablePromise<T>;
   resolve: (value: T) => void;
-  reject: (reason: any) => void;
+  reject: (reason: unknown) => void;
   cancelFn(fn: () => void): void;
 };

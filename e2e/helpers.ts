@@ -221,7 +221,7 @@ export async function configureOpenAICompat(
   await settings.selectProvider("openaicompat");
 
   // Wait for the provider settings to appear
-  const page = (settings as any).page as Page;
+  const page = (settings as unknown as { page: Page }).page;
   await expect(page.getByText("API URL")).toBeVisible();
 
   await settings.fillTextSetting("API key", config.apiKey);

@@ -80,7 +80,7 @@ export class TTSEditorAction {
 
   private removeAllButtons(): void {
     this.closeMenu();
-    document
+    activeDocument
       .querySelectorAll(`[${EDITOR_ACTION_ATTR}="1"]`)
       .forEach((el) => el.remove());
   }
@@ -90,7 +90,7 @@ export class TTSEditorAction {
     if (!canHostAction(view)) return;
 
     // Prevent duplicates (leaf can be re-used)
-    const container = view.containerEl as HTMLElement;
+    const container = view.containerEl;
     const existing = container.querySelector(`[${EDITOR_ACTION_ATTR}="1"]`);
     if (existing) {
       existing.remove();
@@ -129,18 +129,18 @@ export class TTSEditorAction {
     this.closeMenu();
 
     // Create backdrop like Obsidian does
-    const backdrop = document.createElement("div");
-    backdrop.addClass("suggestion-bg", "tts-menu-backdrop");
+    const backdrop = activeDocument.body.createDiv({
+      cls: "suggestion-bg tts-menu-backdrop",
+    });
     backdrop.addEventListener("click", () => this.closeMenu());
-    document.body.appendChild(backdrop);
     this.menuBackdrop = backdrop;
 
     // Create the menu container - no positioning, let Obsidian CSS handle it.
     // Recent Obsidian versions only place phone menus on screen as a bottom
     // sheet when they carry mod-sheet, as Obsidian's own menus do.
-    this.menuContainer = document.createElement("div");
-    this.menuContainer.addClass("menu", "mod-sheet");
-    document.body.appendChild(this.menuContainer);
+    this.menuContainer = activeDocument.body.createDiv({
+      cls: "menu mod-sheet",
+    });
 
     // Mount the React menu content (without outer .menu wrapper since container already has it)
     this.menuRoot = createRoot(this.menuContainer);

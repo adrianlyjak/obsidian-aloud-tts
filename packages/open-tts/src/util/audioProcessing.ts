@@ -41,7 +41,8 @@ export async function convertToPlayableFormat(
     return { data: mp3Data, format: "mp3" };
   }
 
-  throw new Error(`Unsupported audio format: ${audio.format}`);
+  const unsupportedFormat: string = audio.format;
+  throw new Error(`Unsupported audio format: ${unsupportedFormat}`);
 }
 
 /**
