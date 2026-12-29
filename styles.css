@@ -472,6 +472,31 @@
   display: block;
 }
 
+.tts-settings-mount {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.setting-items .tts-settings-mount > .setting-item {
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+.setting-items .tts-settings-mount.mod-first > .setting-item:first-child,
+.setting-items
+  .tts-settings-mount.mod-first
+  > .tts-settings-error-container:empty
+  + .setting-item {
+  border-top: 0;
+}
+
 /** player view */
 
 details .tts-error-details {

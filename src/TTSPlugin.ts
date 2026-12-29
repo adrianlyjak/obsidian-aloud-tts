@@ -299,7 +299,7 @@ export default class TTSPlugin extends Plugin {
       },
     );
 
-    const audio = await WebAudioSink.create();
+    const audio = WebAudioSink.createLazy();
     const cache = configurableAudioCache(this.app, this.settings);
     this.cache = cache;
     this.system = createAudioSystem({
