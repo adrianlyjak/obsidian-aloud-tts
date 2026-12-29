@@ -1,6 +1,6 @@
 # Review Guidelines
 
-Aloud is an open-source Obsidian text-to-speech plugin that handles user API keys and runs across desktop, mobile, and web. Reviews should keep changes small, secure, compatible across versions and devices, fluid to use, and faithful to the repo's architecture.
+Aloud is an open-source Obsidian text-to-speech plugin that handles user API keys and runs across Obsidian desktop and mobile. Reviews should keep changes small, secure, compatible across Obsidian versions and devices, fluid to use, and faithful to the repo's architecture. (Platform-agnostic TTS engine, providers, shared React UI, and web harness changes live in [adrianlyjak/open-tts](https://github.com/adrianlyjak/open-tts) with its own `REVIEW.md`.)
 
 ## Product and UX
 
@@ -16,6 +16,7 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 - **Honor cancellation.** Pass `AbortSignal` through HTTP and WebSocket calls and close sockets on abort so cancelled playback stops spending user credits.
 - **Prevent unsafe DOM injection.** Do not render unsanitized HTML from note text, PDF text, or API error responses, and do not inject `<style>` or `<script>` elements dynamically; put styles in `styles.css` without `!important`.
 - **Pass Obsidian automated plugin review.** Keep `eslint-plugin-obsidianmd` (`pnpm lint`) free of errors, never disable `@typescript-eslint/no-explicit-any` or other restricted lint rules, and preserve reproducible CI builds and GitHub artifact attestations in `.github/workflows/release.yml`.
+- **Pin GitHub Actions to commit SHAs.** Pin every `uses:` reference in `.github/workflows/` to a full 40-character commit SHA with a version comment (for example, `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4`), never a mutable branch or tag.
 - **Protect stored settings and bundle size.** Follow Obsidian's `SecretStorage` and settings persistence patterns without silently overwriting or leaking stored keys. Avoid heavy vendor SDKs when `fetch` or WebCrypto suffices, and watch `main.js` size.
 
 ## Integration Boundaries
@@ -28,10 +29,10 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 
 - **Package boundaries.** Keep Obsidian/CodeMirror/PDF/mobile integration in this repo (`src/`, `main.ts`, `styles.css`). Platform-agnostic TTS engine, providers, shared React UI, and the web harness live in [`adrianlyjak/open-tts`](https://github.com/adrianlyjak/open-tts), consumed as a pinned release tarball (or locally via `OPEN_TTS_LOCAL=../open-tts`).
 - **Upgrade and multi-device compatibility.** Trace what released versions wrote to `data.json`, how existing installs upgrade without losing keys or settings, and what happens when `data.json` syncs across devices running different Obsidian versions, plugin versions, or operating systems. Keep compatibility normalization at the persistence boundary so downstream callers work with one clean representation.
-- **Host and runtime version compatibility.** Feature-detect Obsidian APIs added after `manifest.json`'s `minAppVersion` at runtime and fall back cleanly on older Obsidian versions and `@open-tts/web`. Guard optional host or OS capabilities (such as keychains, clipboard, or WebKit audio APIs) so a locked or unavailable service degrades cleanly instead of crashing plugin load.
-- **Reactivity and cleanup.** Drive UI and editor updates with MobX observables and reactions instead of `setInterval` or `setTimeout` polling loops. Dispose reactions, DOM listeners, WebSockets, object URLs, and CodeMirror extensions on unload.
+- **Host and runtime version compatibility.** Feature-detect Obsidian APIs added after `manifest.json`'s `minAppVersion` at runtime and keep `display()` working alongside `getSettingDefinitions()` for Obsidian versions older than `1.13.0`. Guard optional host or OS capabilities (such as keychains, clipboard, or WebKit audio APIs) so a locked or unavailable service degrades cleanly instead of crashing plugin load.
+- **Reactivity and cleanup.** Drive UI and editor updates with MobX observables and reactions instead of `setInterval` or `setTimeout` polling loops. Dispose reactions, DOM listeners, React roots, WebSockets, object URLs, and CodeMirror extensions on unload.
 - **Audio pipeline invariants.** Preserve `ChunkPlayer` epoch timeline mapping, `AudioSink` buffer eviction, and `TTSErrorInfo` error handling. Prevent stale async work from updating playback after cancellation or track changes, surface actionable errors, and do not mark permanent auth or billing errors (such as `401` or `insufficient_quota`) as retryable.
-- **Platform parity.** Identify which platforms and views share the changed path across desktop, mobile/iOS (native phone chrome, bottom sheets, WebKit audio and WebSocket quirks), Live Preview (including nested editors like table cells), Reading View, PDF views, and `@open-tts/web`. Call out platform assumptions and any consequential behavior that remains unverified.
+- **Platform parity.** Identify which Obsidian platforms and views share the changed path across desktop, mobile/iOS (native phone chrome, bottom sheets, WebKit audio and WebSocket quirks), Live Preview (including nested editors like table cells), Reading View, and PDF views. Call out platform assumptions and any consequential behavior that remains unverified.
 
 ## Lean Diffs and Tidiness
 
