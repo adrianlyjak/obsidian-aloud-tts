@@ -18,7 +18,6 @@ export const SettingSection: React.FC<SettingSectionProps> = ({
       {title && (
         <div className="setting-item setting-item-heading">
           <div className="setting-item-name">{title}</div>
-          <div className="setting-item-control" />
         </div>
       )}
       <div className="setting-items">{children}</div>

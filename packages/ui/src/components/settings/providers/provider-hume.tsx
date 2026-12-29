@@ -143,7 +143,7 @@ const HumeVoiceComponent: React.FC<{
         description={
           <>
             No voices found. Enter your Hume Voice ID manually.
-            {error && <span className="tts-error-text">{error}</span>}
+            {error && <div className="tts-error-text">{error}</div>}
           </>
         }
         store={store}
