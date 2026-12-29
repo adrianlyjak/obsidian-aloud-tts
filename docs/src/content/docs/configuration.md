@@ -31,7 +31,7 @@ Each TTS provider has its own specific settings. You only need to configure the 
 ### OpenAI
 
 -   **API Key**: Your API key from [OpenAI](https://platform.openai.com/api-keys).
--   **Model**: The OpenAI TTS model to use (defaults to `gpt-realtime-2.1-mini`).
+-   **Model**: The OpenAI TTS model to use (`gpt-realtime-2.1-mini` or `gpt-realtime-2.1`).
 -   **Voice**: The voice to use for playback.
 
 ### Google Gemini

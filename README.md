@@ -10,7 +10,7 @@ Just add your API key from a supported provider. Choose from available voices.
 
 ### Supported TTS Models:
 
-*   **OpenAI:** `gpt-realtime-2.1-mini` ([pricing](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)).
+*   **OpenAI:** `gpt-realtime-2.1-mini` and `gpt-realtime-2.1` ([pricing](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)).
 *   **Google Gemini:** (Gemini 3.8 Flash-Lite and Flash)
 *   **Hume AI:** (Hume voices with customization)
 *   **ElevenLabs:** (Model selection, voice selection, stability/similarity options)

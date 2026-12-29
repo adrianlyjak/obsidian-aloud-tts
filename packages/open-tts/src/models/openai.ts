@@ -1,6 +1,8 @@
 import type { TTSPluginSettings } from "../player/TTSPluginSettings";
 import {
   callOpenAIRealtimeSpeech,
+  isOpenAIRealtimeModel,
+  OPENAI_REALTIME_FLAGSHIP_MODEL,
   OPENAI_REALTIME_TTS_MODEL,
 } from "./openai-realtime";
 import {
@@ -18,6 +20,8 @@ import {
 } from "./tts-model";
 
 export {
+  isOpenAIRealtimeModel,
+  OPENAI_REALTIME_FLAGSHIP_MODEL,
   OPENAI_REALTIME_TTS_MODEL,
   OPENAI_REALTIME_VOICES,
 } from "./openai-realtime";
@@ -96,7 +100,7 @@ export async function openAICallTextToSpeech(
   const effectiveModel =
     getRetiredModelReplacement(DEFAULT_OPENAI_MODELS, options.model) ??
     options.model;
-  if (effectiveModel === OPENAI_REALTIME_TTS_MODEL) {
+  if (isOpenAIRealtimeModel(effectiveModel)) {
     return callOpenAIRealtimeSpeech(
       text,
       effectiveModel === options.model
@@ -271,6 +275,11 @@ export const DEFAULT_OPENAI_MODELS: readonly OpenAIModel[] = [
   {
     label: OPENAI_REALTIME_TTS_MODEL,
     value: OPENAI_REALTIME_TTS_MODEL,
+    supportsInstructions: true,
+  },
+  {
+    label: OPENAI_REALTIME_FLAGSHIP_MODEL,
+    value: OPENAI_REALTIME_FLAGSHIP_MODEL,
     supportsInstructions: true,
   },
   {

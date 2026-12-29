@@ -9,6 +9,7 @@ import {
   OPENAI_REALTIME_VOICES,
   getVisibleModelOptions,
   isModelRetired,
+  isOpenAIRealtimeModel,
 } from "open-tts";
 
 export const OpenAISettings = observer(
@@ -143,7 +144,7 @@ const OpenAIVoiceComponent: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
   const voices = React.useMemo(() => {
-    if (store.settings.openai_ttsModel === OPENAI_REALTIME_TTS_MODEL) {
+    if (isOpenAIRealtimeModel(store.settings.openai_ttsModel)) {
       return OPENAI_REALTIME_VOICES.map((value) => ({
         label: value.charAt(0).toUpperCase() + value.slice(1),
         value,
