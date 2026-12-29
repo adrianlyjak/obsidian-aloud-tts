@@ -76,6 +76,12 @@ export function IconButton({
   );
 }
 
+const INLINE_CENTER_STYLE: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+};
+
 export function TooltipSpan({
   children,
   className,
@@ -100,12 +106,7 @@ export function TooltipSpan({
 
   return (
     <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        ...style,
-      }}
+      style={{ ...INLINE_CENTER_STYLE, ...style }}
       ref={ref}
       className={className}
     >
@@ -137,12 +138,7 @@ export function Spinner({
   return (
     <span
       className={`${className || ""} fade-in ${visible ? "visible" : ""}`}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        ...style,
-      }}
+      style={{ ...INLINE_CENTER_STYLE, ...style }}
     >
       <Icons.Loader2 size={16} className="tts-spin" />
     </span>
