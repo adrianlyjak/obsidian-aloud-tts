@@ -34,7 +34,7 @@
     "mobx": "^6.13.3",
     "mobx-react-lite": "^4.0.7",
     "obsidian": "^1.16.0",
-    "open-tts": "https://github.com/adrianlyjak/open-tts/releases/download/v0.1.0/open-tts-0.1.0.tgz",
+    "open-tts": "https://github.com/adrianlyjak/open-tts/releases/download/v0.3.0/open-tts-0.3.0.tgz",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

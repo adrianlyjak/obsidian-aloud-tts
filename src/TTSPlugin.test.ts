@@ -58,7 +58,7 @@ vi.mock("open-tts", () => ({
 
 vi.mock("open-tts/browser", () => ({
   WebAudioSink: {
-    create: vi.fn(() => Promise.resolve({})),
+    createLazy: vi.fn(() => ({})),
   },
 }));
 
