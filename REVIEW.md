@@ -16,6 +16,7 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 - **Honor cancellation.** Pass `AbortSignal` through HTTP and WebSocket calls and close sockets on abort so cancelled playback stops spending user credits.
 - **Prevent unsafe DOM injection.** Do not render unsanitized HTML from note text, PDF text, or API error responses, and do not inject `<style>` or `<script>` elements dynamically; put styles in `styles.css` without `!important`.
 - **Pass Obsidian automated plugin review.** Keep `eslint-plugin-obsidianmd` (`pnpm lint`) free of errors, never disable `@typescript-eslint/no-explicit-any` or other restricted lint rules, and preserve reproducible CI builds and GitHub artifact attestations in `.github/workflows/release.yml`.
+- **Pin GitHub Actions to commit SHAs.** Pin every `uses:` reference in `.github/workflows/` to a full 40-character commit SHA with a version comment (for example, `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4`), never a mutable branch or tag.
 - **Protect stored settings and bundle size.** Follow Obsidian's `SecretStorage` and settings persistence patterns without silently overwriting or leaking stored keys. Avoid heavy vendor SDKs when `fetch` or WebCrypto suffices, and watch `main.js` size.
 
 ## Integration Boundaries

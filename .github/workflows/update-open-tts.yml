@@ -16,12 +16,12 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Use Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
 
@@ -34,6 +34,10 @@ jobs:
         run: |
           set -euo pipefail
           VER="${INPUT_VERSION#v}"
+          if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid semver version: $INPUT_VERSION" >&2
+            exit 1
+          fi
           URL="https://github.com/adrianlyjak/open-tts/releases/download/v${VER}/open-tts-${VER}.tgz"
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "URL=$URL" >> "$GITHUB_ENV"
@@ -49,6 +53,7 @@ jobs:
           '
 
           pnpm install
+          pnpm audit
           pnpm run lint
           pnpm run format:check
           pnpm run test
@@ -71,9 +76,15 @@ jobs:
           git checkout -B "$BRANCH"
           git add package.json pnpm-lock.yaml
           git commit -m "chore: update open-tts to v${VER}"
-          git push --force-with-lease -u origin "$BRANCH"
 
-          if gh pr view "$BRANCH" >/dev/null 2>&1; then
+          if git fetch origin "refs/heads/${BRANCH}" 2>/dev/null; then
+            REMOTE_SHA="$(git rev-parse FETCH_HEAD)"
+            git push --force-with-lease="refs/heads/${BRANCH}:${REMOTE_SHA}" -u origin "$BRANCH"
+          else
+            git push -u origin "$BRANCH"
+          fi
+
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')" -gt 0 ]; then
             echo "Updated existing PR for $BRANCH"
           else
             gh pr create \

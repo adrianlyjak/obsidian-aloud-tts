@@ -6,7 +6,7 @@ argument-hint: '[--confirm] [--interview] <scope>'
 
 # Local QA
 
-Run product-minded local QA against the real Obsidian desktop and emulated mobile app, then write an auditable report under `thoughts/shared/qa/`. The goal is to exercise flows too bespoke for unit tests and judge whether the user experience is good enough, not to prove that functions return expected values. (Standalone web harness QA lives in `adrianlyjak/open-tts`.)
+Run product-minded local QA against the real Obsidian desktop and emulated mobile app, then write an auditable local report. The goal is to exercise flows too bespoke for unit tests and judge whether the user experience is good enough, not to prove that functions return expected values. (Standalone web harness QA lives in `adrianlyjak/open-tts`.)
 
 $ARGUMENTS
 
@@ -100,11 +100,11 @@ Use direct notes:
 
 ### 5. Write The Report
 
-Write the report to `thoughts/shared/qa/<date>-<scope>.md` and put large or binary artifacts under `thoughts/shared/qa/raw/<date>-<scope>/`. Link artifacts directly from each row with relative paths, include reproducible setup without secrets, and do not add a "test plan" section to PR bodies.
+Write an untracked local report (for example under `.qa/<date>-<scope>.md`) with screenshots and videos alongside it. Link artifacts directly from each row with relative paths, include reproducible setup without secrets, and do not commit QA reports or add a "test plan" section to PR bodies.
 
 ## Exit Checklist
 
-- [ ] Report exists under `thoughts/shared/qa/`.
+- [ ] Report written locally with screenshots/videos linked (not committed to git).
 - [ ] Every finding links to evidence or says why evidence could not be captured.
 - [ ] Real provider requests were used where credentials made that feasible.
 - [ ] Obsidian QA used an isolated copy of `test-plugin`, leaving the main vault untouched.
