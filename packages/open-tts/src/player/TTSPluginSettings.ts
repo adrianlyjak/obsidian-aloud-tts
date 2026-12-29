@@ -399,15 +399,25 @@ export async function pluginSettingsStore(
   return store;
 }
 
+type LegacyPluginSettings = Record<string, unknown> & {
+  version: number;
+  OPENAI_API_URL?: string;
+  OPENAI_API_KEY?: string;
+  model?: string;
+  ttsVoice?: string;
+  instructions?: string;
+  openai_ttsModel?: string;
+};
+
 const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
-  if (!toParse) {
+  if (!toParse || typeof toParse !== "object") {
     return { ...DEFAULT_SETTINGS };
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let data: any = {
+  const raw = toParse as Partial<LegacyPluginSettings>;
+  let data: LegacyPluginSettings = {
     ...DEFAULT_SETTINGS,
-    version: (toParse as { version?: number }).version || 0,
-    ...toParse,
+    ...raw,
+    version: typeof raw.version === "number" ? raw.version : 0,
   };
   if (data.version < 1) {
     data = migrateToVersion1(data);
@@ -415,29 +425,28 @@ const parsePluginSettings = (toParse: unknown): TTSPluginSettings => {
   if (data.version < 2) {
     data = migrateToVersion2(data);
   }
-  return data;
+  return data as unknown as TTSPluginSettings;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function migrateToVersion1(data: any): any {
+function migrateToVersion1(data: LegacyPluginSettings): LegacyPluginSettings {
   // extract the openai_apiKey and openai_apiBase fields
   const isCustom =
     !!data.OPENAI_API_URL && data.OPENAI_API_URL !== OPENAI_API_URL;
   return {
     ...data,
     modelProvider: isCustom ? "openaicompat" : "openai",
-    openaicompat_apiKey: isCustom ? data.OPENAI_API_KEY : "",
-    openaicompat_apiBase: isCustom ? data.OPENAI_API_URL : "",
-    openaicompat_ttsModel: isCustom ? data.model : "",
-    openaicompat_ttsVoice: isCustom ? data.ttsVoice : "",
+    openaicompat_apiKey: isCustom ? (data.OPENAI_API_KEY ?? "") : "",
+    openaicompat_apiBase: isCustom ? (data.OPENAI_API_URL ?? "") : "",
+    openaicompat_ttsModel: isCustom ? (data.model ?? "") : "",
+    openaicompat_ttsVoice: isCustom ? (data.ttsVoice ?? "") : "",
     openai_apiKey: !isCustom
-      ? data.OPENAI_API_KEY
+      ? (data.OPENAI_API_KEY ?? DEFAULT_SETTINGS.openai_apiKey)
       : DEFAULT_SETTINGS.openai_apiKey,
     openai_ttsModel: isCustom
       ? data.openai_ttsModel
       : (data.model ?? data.openai_ttsModel),
     openai_ttsVoice: !isCustom
-      ? data.ttsVoice
+      ? (data.ttsVoice ?? DEFAULT_SETTINGS.openai_ttsVoice)
       : DEFAULT_SETTINGS.openai_ttsVoice,
 
     version: 1,
@@ -446,17 +455,14 @@ function migrateToVersion1(data: any): any {
 
 // Dropped the shared fields, those can be computed dynamically,
 // and added 2 new models (hume and gemini)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function migrateToVersion2(data: any): any {
+function migrateToVersion2(data: LegacyPluginSettings): LegacyPluginSettings {
   // remove shared fields
-  const {
-    OPENAI_API_URL, // eslint-disable-line @typescript-eslint/no-unused-vars
-    OPENAI_API_KEY, // eslint-disable-line @typescript-eslint/no-unused-vars
-    model, // eslint-disable-line @typescript-eslint/no-unused-vars
-    ttsVoice, // eslint-disable-line @typescript-eslint/no-unused-vars
-    instructions, // eslint-disable-line @typescript-eslint/no-unused-vars
-    ...rest
-  } = data;
+  const rest: LegacyPluginSettings = { ...data };
+  delete rest.OPENAI_API_URL;
+  delete rest.OPENAI_API_KEY;
+  delete rest.model;
+  delete rest.ttsVoice;
+  delete rest.instructions;
   // add any fields that were missing before
   return { ...DEFAULT_SETTINGS, ...rest, version: 2 };
 }

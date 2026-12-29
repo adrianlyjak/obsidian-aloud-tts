@@ -9,6 +9,7 @@ import {
   Notice,
   Setting,
   TFile,
+  WorkspaceLeaf,
   loadPdfJs,
 } from "obsidian";
 import * as React from "react";
@@ -296,8 +297,11 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       this._playingIconRoot = null;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const tabElement = (editor?.leaf as any | undefined)?.tabHeaderEl;
+    const tabElement = (
+      editor?.leaf as
+        | (WorkspaceLeaf & { tabHeaderEl?: HTMLElement })
+        | undefined
+    )?.tabHeaderEl;
 
     if (tabElement) {
       const inner = tabElement.querySelector(".workspace-tab-header-inner");

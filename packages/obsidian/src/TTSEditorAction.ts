@@ -24,6 +24,7 @@ export class TTSEditorAction {
   private actions: TTSActions;
   private menuRoot: Root | null = null;
   private menuContainer: HTMLElement | null = null;
+  private menuBackdrop: HTMLElement | null = null;
 
   constructor(
     private plugin: Plugin,
@@ -129,10 +130,10 @@ export class TTSEditorAction {
 
     // Create backdrop like Obsidian does
     const backdrop = document.createElement("div");
-    backdrop.addClass("suggestion-bg");
-    backdrop.style.opacity = "0.85";
+    backdrop.addClass("suggestion-bg", "tts-menu-backdrop");
     backdrop.addEventListener("click", () => this.closeMenu());
     document.body.appendChild(backdrop);
+    this.menuBackdrop = backdrop;
 
     // Create the menu container - no positioning, let Obsidian CSS handle it.
     // Recent Obsidian versions only place phone menus on screen as a bottom
@@ -140,9 +141,6 @@ export class TTSEditorAction {
     this.menuContainer = document.createElement("div");
     this.menuContainer.addClass("menu", "mod-sheet");
     document.body.appendChild(this.menuContainer);
-
-    // Store backdrop for cleanup
-    (this.menuContainer as any)._backdrop = backdrop;
 
     // Mount the React menu content (without outer .menu wrapper since container already has it)
     this.menuRoot = createRoot(this.menuContainer);
@@ -161,10 +159,11 @@ export class TTSEditorAction {
       this.menuRoot.unmount();
       this.menuRoot = null;
     }
+    if (this.menuBackdrop) {
+      this.menuBackdrop.remove();
+      this.menuBackdrop = null;
+    }
     if (this.menuContainer) {
-      // Remove backdrop if it exists
-      const backdrop = (this.menuContainer as any)._backdrop as HTMLElement;
-      backdrop?.remove();
       this.menuContainer.remove();
       this.menuContainer = null;
     }
