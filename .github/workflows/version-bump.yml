@@ -25,61 +25,60 @@ on:
         type: string
         required: false
 
-permissions:
-  contents: write
-  actions: write
+permissions: {}
 
 jobs:
   bump:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     steps:
+      - name: Require main branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Releases must be triggered from refs/heads/main (got $GITHUB_REF)" >&2
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: "24"
 
-      - name: Ensure jq is installed
-        run: |
-          if ! command -v jq >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y jq
-          fi
-
-      - name: Configure Git author
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Run version bump script
+      - name: Bump version, commit, and push tag
         env:
           BUMP: ${{ github.event.inputs.bump }}
           SPECIFIED_VERSION: ${{ github.event.inputs.version }}
           RC: ${{ github.event.inputs.rc }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           case "$BUMP" in
             major|minor|patch)
               if [ "$RC" = "true" ]; then
-                bash ./version-bump.sh "$BUMP" rc
+                node version-bump.mjs "$BUMP" rc
               else
-                bash ./version-bump.sh "$BUMP"
+                node version-bump.mjs "$BUMP"
               fi
               ;;
             rc|release)
-              bash ./version-bump.sh "$BUMP"
+              node version-bump.mjs "$BUMP"
               ;;
             specified)
               if [ -z "${SPECIFIED_VERSION}" ]; then
                 echo "Error: version input is required when bump='specified'" >&2
                 exit 1
               fi
-              bash ./version-bump.sh specified "${SPECIFIED_VERSION}"
+              node version-bump.mjs specified "${SPECIFIED_VERSION}"
               ;;
             *)
               echo "Unknown bump option: $BUMP" >&2
@@ -87,10 +86,19 @@ jobs:
               ;;
           esac
 
-      - name: Extract new version
-        run: |
-          echo "VERSION=$(jq -r .version package.json)" >> $GITHUB_ENV
-          echo "New version: $(jq -r .version package.json)"
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid computed version: $VERSION" >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "New version: $VERSION"
+
+          git add package.json manifest.json versions.json
+          git commit -m "update version to $VERSION"
+          git tag -a "$VERSION" -m "Version $VERSION"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push --atomic origin HEAD "$VERSION"
 
       - name: Trigger release workflow
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
