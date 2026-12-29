@@ -63,7 +63,7 @@ Static idle screenshots hide most real UI bugs. Design and inspect every dynamic
 
 - **Loading states:** Center icons and spinners with `display: inline-flex; align-items: center; justify-content: center;` so they never sit high on a text baseline. Scope loading indicators strictly to the surface that started playback (for example, do not spin `Test Voice` while an editor note is loading).
 - **Error states:** Keep inline error icons `flex-shrink: 0` so long messages truncate cleanly instead of crushing the icon. Put expandable error details in a contained full-width card without `float` hacks so disclosure arrows stay inline and JSON wraps cleanly.
-- **Motion and audio visualizer:** Drive frame-by-frame motion in `requestAnimationFrame` using GPU-composited `transform` and `opacity` with zero per-frame allocations and no CSS `transition` fighting `rAF`. Smooth voice levels with fast attack, gentle release, a quiet noise floor, and neighbor coupling so speech looks fluid and pauses settle calmly to resting bars instead of twitching.
+- **Motion and audio visualizer:** Drive frame-by-frame motion in `requestAnimationFrame` using GPU-composited `transform` and `opacity` with zero per-frame allocations and no CSS `transition` fighting `rAF`. Keep voice motion fluid and balanced (coherent silhouette, spring or smoothed transitions, calm resting state on pauses) rather than uncoupled per-band spikes.
 
 ## Visual Verification
 
