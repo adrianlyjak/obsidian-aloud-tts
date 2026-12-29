@@ -1,4 +1,3 @@
-
 #!/bin/bash
 set -e
 
@@ -16,8 +15,8 @@ commands
 fi
 
 node version-bump.mjs $1 $2
-git add packages/*/package.json manifest.json versions.json
-VERSION="$(cat packages/obsidian/package.json | jq .version -r)"
+git add package.json manifest.json versions.json
+VERSION="$(jq -r .version package.json)"
 git commit -m "update version to $VERSION"
 git tag -a $VERSION -m "Version $VERSION"
 git push

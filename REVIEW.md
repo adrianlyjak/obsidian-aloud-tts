@@ -14,9 +14,9 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 - **Keep secrets local and dark.** Never log, print, expose in notices or error UI, or include API keys or AWS credentials in cache keys, hashes, or filenames.
 - **Scope credential egress.** Send credentials only to the user's configured provider endpoint. Check custom base URLs, shared HTTP clients, and redirects for credential leakage. Never send note text or keys to third-party proxies or analytics.
 - **Honor cancellation.** Pass `AbortSignal` through HTTP and WebSocket calls and close sockets on abort so cancelled playback stops spending user credits.
-- **Prevent unsafe DOM injection.** Do not render unsanitized HTML from note text, PDF text, or API error responses, and do not inject `<style>` or `<script>` elements dynamically; put styles in `packages/obsidian/styles.css` without `!important`.
+- **Prevent unsafe DOM injection.** Do not render unsanitized HTML from note text, PDF text, or API error responses, and do not inject `<style>` or `<script>` elements dynamically; put styles in `styles.css` without `!important`.
 - **Pass Obsidian automated plugin review.** Keep `eslint-plugin-obsidianmd` (`pnpm lint`) free of errors, never disable `@typescript-eslint/no-explicit-any` or other restricted lint rules, and preserve reproducible CI builds and GitHub artifact attestations in `.github/workflows/release.yml`.
-- **Protect stored settings and bundle size.** Follow Obsidian's `SecretStorage` and settings persistence patterns without silently overwriting or leaking stored keys. Avoid heavy vendor SDKs when `fetch` or WebCrypto suffices, and watch `packages/obsidian/main.js` size.
+- **Protect stored settings and bundle size.** Follow Obsidian's `SecretStorage` and settings persistence patterns without silently overwriting or leaking stored keys. Avoid heavy vendor SDKs when `fetch` or WebCrypto suffices, and watch `main.js` size.
 
 ## Integration Boundaries
 
@@ -26,7 +26,7 @@ Aloud is an open-source Obsidian text-to-speech plugin that handles user API key
 
 ## Architecture, Compatibility, and Lifecycle
 
-- **Package boundaries.** Keep `packages/open-tts` platform-agnostic with no `obsidian` imports. Put shared React UI in `packages/ui`, Obsidian/CodeMirror/PDF/mobile integration in `packages/obsidian`, and browser harness code in `packages/web`.
+- **Package boundaries.** Keep Obsidian/CodeMirror/PDF/mobile integration in this repo (`src/`, `main.ts`, `styles.css`). Platform-agnostic TTS engine, providers, shared React UI, and the web harness live in [`adrianlyjak/open-tts`](https://github.com/adrianlyjak/open-tts), consumed as a pinned release tarball (or locally via `OPEN_TTS_LOCAL=../open-tts`).
 - **Upgrade and multi-device compatibility.** Trace what released versions wrote to `data.json`, how existing installs upgrade without losing keys or settings, and what happens when `data.json` syncs across devices running different Obsidian versions, plugin versions, or operating systems. Keep compatibility normalization at the persistence boundary so downstream callers work with one clean representation.
 - **Host and runtime version compatibility.** Feature-detect Obsidian APIs added after `manifest.json`'s `minAppVersion` at runtime and fall back cleanly on older Obsidian versions and `@open-tts/web`. Guard optional host or OS capabilities (such as keychains, clipboard, or WebKit audio APIs) so a locked or unavailable service degrades cleanly instead of crashing plugin load.
 - **Reactivity and cleanup.** Drive UI and editor updates with MobX observables and reactions instead of `setInterval` or `setTimeout` polling loops. Dispose reactions, DOM listeners, WebSockets, object URLs, and CodeMirror extensions on unload.

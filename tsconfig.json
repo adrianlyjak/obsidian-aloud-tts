@@ -1,12 +1,26 @@
 {
-  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "inlineSourceMap": true,
+    "inlineSources": true,
+    "module": "ESNext",
+    "target": "ES2018",
+    "allowJs": true,
+    "noImplicitAny": true,
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "isolatedModules": true,
+    "strictNullChecks": true,
+    "jsx": "react",
+    "lib": ["DOM", "ES2018"],
+    "skipLibCheck": true
+  },
   "include": [
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "test-setup.ts",
-    "playwright.config.ts",
-    "vitest.config.ts",
-    "e2e/**/*.ts"
+    "main.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "__mocks__/test-setup.ts",
+    "vitest.config.ts"
   ],
-  "exclude": ["node_modules", "packages/**/dist", "docs/dist"]
+  "exclude": ["node_modules", "dist", "docs"]
 }

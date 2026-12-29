@@ -30,7 +30,7 @@ Do not use `design` when:
 
 Aloud runs inside user-chosen light themes, dark themes, and community themes (Minimal, Things, Border, Cupertino, and custom CSS snippets).
 
-- **Never hardcode colors, shadows, or radii.** Use Obsidian CSS variables (`--background-primary`, `--background-secondary`, `--background-modifier-border`, `--background-modifier-hover`, `--text-normal`, `--text-muted`, `--text-error`, `--text-warning`, `--text-on-accent`, `--interactive-accent`, `--icon-color`, `--radius-s`, `--radius-m`, `--size-4-*`, `--font-ui-*`, `--shadow-s`, `--layer-popover`, `--layer-status-bar`). In `packages/ui` components shared with `@open-tts/web`, provide clean variable fallbacks only where needed.
+- **Never hardcode colors, shadows, or radii.** Use Obsidian CSS variables (`--background-primary`, `--background-secondary`, `--background-modifier-border`, `--background-modifier-hover`, `--text-normal`, `--text-muted`, `--text-error`, `--text-warning`, `--text-on-accent`, `--interactive-accent`, `--icon-color`, `--radius-s`, `--radius-m`, `--size-4-*`, `--font-ui-*`, `--shadow-s`, `--layer-popover`, `--layer-status-bar`). In shared `open-tts/ui` components, provide clean variable fallbacks only where needed.
 - **Match Obsidian's settings DOM exactly:**
   - Group related settings in `.setting-group` -> optional `.setting-item.setting-item-heading` -> `.setting-items`.
   - Keep `.setting-item-heading` text-only. Never put dropdowns or buttons in the heading row: Obsidian mobile renders headings on the outer gutter outside the rounded card, stranding controls in mid-air.
