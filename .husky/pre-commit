@@ -1,5 +1,5 @@
 staged_check() {
-  git diff --cached --name-only -z --diff-filter=ACMR -- 'packages/*.ts' 'packages/*.tsx' 'packages/**/*.ts' 'packages/**/*.tsx' | xargs -0 -r pnpm exec "$@"
+  git diff --cached --name-only -z --diff-filter=ACMR -- 'main.ts' 'src/*.ts' 'src/*.tsx' 'src/**/*.ts' 'src/**/*.tsx' | xargs -0 -r pnpm exec "$@"
 }
 staged_check prettier --check
 staged_check eslint

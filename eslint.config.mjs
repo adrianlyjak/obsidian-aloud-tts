@@ -4,17 +4,13 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 export default defineConfig([
   globalIgnores([
     "node_modules",
-    "**/dist",
-    "**/coverage",
+    "dist",
+    "coverage",
     "docs",
     "thoughts",
     ".worktree",
-    "playwright-report",
-    "test-results",
-    "packages/obsidian/main.js",
-    "packages/obsidian/esbuild.config.mjs",
-    "packages/web/vite.config.js",
-    "packages/web/vite.config.ts",
+    "main.js",
+    "esbuild.config.mjs",
     "__mocks__/obsidian.ts",
     "src/types/global.d.ts",
     "version-bump.mjs",
@@ -55,7 +51,12 @@ export default defineConfig([
   // Test files legitimately mock Obsidian globals, use `any` for partial mocks,
   // and import devDependencies like vitest.
   {
-    files: ["**/*.test.{ts,tsx}", "**/test-utils.ts", "test-setup.ts"],
+    files: [
+      "**/*.test.{ts,tsx}",
+      "src/test-utils.ts",
+      "__mocks__/test-setup.ts",
+      "vitest.config.ts",
+    ],
     rules: {
       "@typescript-eslint/no-base-to-string": "off",
       "@typescript-eslint/no-explicit-any": "off",
@@ -65,23 +66,6 @@ export default defineConfig([
       "obsidianmd/prefer-active-doc": "off",
       "obsidianmd/prefer-create-el": "off",
       "obsidianmd/prefer-window-timers": "off",
-    },
-  },
-  // Platform-agnostic libraries, web demo, and Playwright harness cannot use
-  // Obsidian-only host APIs (requestUrl, App#loadLocalStorage, createEl).
-  {
-    files: [
-      "packages/open-tts/**/*.{ts,tsx}",
-      "packages/ui/**/*.{ts,tsx}",
-      "packages/web/**/*.{ts,tsx}",
-      "e2e/**/*.ts",
-      "playwright.config.ts",
-      "vitest.config.ts",
-    ],
-    rules: {
-      "no-restricted-globals": "off",
-      "obsidianmd/prefer-active-doc": "off",
-      "obsidianmd/prefer-create-el": "off",
     },
   },
 ]);
