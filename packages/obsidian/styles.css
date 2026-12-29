@@ -68,16 +68,18 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 2px;
-  height: 80%;
+  gap: 2.5px;
+  height: 82%;
 }
 
 .tts-audio-visualizer-bar {
   background-color: var(--icon-color);
-  border-radius: 1px;
-  width: 2px;
-  min-height: 2px;
-  transition: height 0.04s linear;
+  border-radius: 999px;
+  width: 2.5px;
+  height: 100%;
+  transform-origin: center;
+  transform: scaleY(0.16);
+  will-change: transform;
 }
 
 .tts-audio-status-error {
@@ -610,5 +612,5 @@ body .tts-mobile-playback-button.mod-raised.has-error {
 }
 
 .tts-mobile-playback-button .tts-audio-visualizer {
-  height: 20px;
+  height: 22px;
 }
