@@ -9,7 +9,7 @@ type WindowWithManagedMediaSource = Window & {
 export class WebAudioSink implements AudioSink {
   _trackStatus: TrackStatus = "paused";
 
-  _completionChecker?: ReturnType<typeof setTimeout> = undefined;
+  _completionChecker?: number = undefined;
   _lastActivePlayPosition = 0;
   _audio: HTMLAudioElement;
   private _sourceBuffer: SourceBuffer;
@@ -225,11 +225,11 @@ export class WebAudioSink implements AudioSink {
   }
 
   play(): void {
-    this._audio.play();
+    void this._audio.play();
   }
 
   private loopCheckCompletion(): void {
-    clearTimeout(this._completionChecker);
+    window.clearTimeout(this._completionChecker);
     const sb = this._sourceBuffer;
     const audio = this._audio;
     const buff = sb.buffered;
@@ -240,7 +240,7 @@ export class WebAudioSink implements AudioSink {
     const delay =
       (untilDone < 0.5 ? 100 : untilDone * 1000) /
       (this._audio?.playbackRate || 1);
-    this._completionChecker = setTimeout(() => {
+    this._completionChecker = window.setTimeout(() => {
       const updated = this.getTrackStatus();
       if (updated !== this._trackStatus) {
         this._updateTrackStatus();
@@ -263,7 +263,7 @@ export class WebAudioSink implements AudioSink {
 
   _onpause = (): void => {
     this._updateTrackStatus();
-    clearInterval(this._completionChecker);
+    window.clearInterval(this._completionChecker);
     this._isPlaying = false;
   };
 
@@ -287,7 +287,7 @@ export class WebAudioSink implements AudioSink {
   }
 
   destroy(): void {
-    clearTimeout(this._completionChecker);
+    window.clearTimeout(this._completionChecker);
     this._audio.removeEventListener("play", this._onplay);
     this._audio.removeEventListener("pause", this._onpause);
     this._audio.removeEventListener("seeked", this._onseeked);
@@ -301,7 +301,7 @@ export class WebAudioSink implements AudioSink {
           ),
         );
       }
-    } catch (_) {
+    } catch {
       // MediaSource can already be closing.
     }
     this._audio.removeAttribute("src");

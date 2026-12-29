@@ -80,7 +80,7 @@ const HumeVoiceComponent: React.FC<{
           fetchedVoices.length > 0 &&
           !fetchedVoices.find((v) => v.id === currentVoice)
         ) {
-          store.updateModelSpecificSettings("hume", {
+          await store.updateModelSpecificSettings("hume", {
             hume_ttsVoice: fetchedVoices[0].id,
           });
         }
@@ -93,7 +93,7 @@ const HumeVoiceComponent: React.FC<{
       }
     };
 
-    fetchVoices();
+    void fetchVoices();
   }, [provider, apiKey, store]);
 
   // Convert voices to option format

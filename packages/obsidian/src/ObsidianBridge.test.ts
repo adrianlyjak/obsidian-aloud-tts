@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { FileView, loadPdfJs, Notice } from "obsidian";
+import { FileView, loadPdfJs, MarkdownView, Notice } from "obsidian";
 import { ObsidianBridgeImpl } from "./ObsidianBridge";
 import { createTestAudioStore, createTestSettingsStore } from "./test-utils";
 
@@ -50,6 +50,7 @@ vi.mock("./components/ObsidianIsPlaying", () => ({
 
 vi.mock("obsidian", () => ({
   App: vi.fn(),
+  View: vi.fn(),
   Notice: vi.fn(),
   MarkdownView: vi.fn(),
   FileView: class MockFileView {
@@ -152,12 +153,14 @@ describe("ObsidianBridge", () => {
         file: unknown,
         containerEl?: HTMLElement,
       ) => FileView;
+      const pdfView = new PdfView(file, containerEl);
       const mockApp = {
         workspace: {
-          activeLeaf: { view: new PdfView(file, containerEl) },
           on: vi.fn(),
           off: vi.fn(),
-          getActiveViewOfType: vi.fn(),
+          getActiveViewOfType: vi.fn((type: unknown) =>
+            type === MarkdownView ? null : pdfView,
+          ),
         },
         vault: {
           on: vi.fn(),
@@ -192,12 +195,14 @@ describe("ObsidianBridge", () => {
         file: unknown,
         containerEl?: HTMLElement,
       ) => FileView;
+      const pdfView = new PdfView(file, containerEl);
       const mockApp = {
         workspace: {
-          activeLeaf: { view: new PdfView(file, containerEl) },
           on: vi.fn(),
           off: vi.fn(),
-          getActiveViewOfType: vi.fn(),
+          getActiveViewOfType: vi.fn((type: unknown) =>
+            type === MarkdownView ? null : pdfView,
+          ),
         },
         vault: {
           on: vi.fn(),
@@ -240,12 +245,14 @@ describe("ObsidianBridge", () => {
         file: unknown,
         containerEl?: HTMLElement,
       ) => FileView;
+      const pdfView = new PdfView(file, containerEl);
       const mockApp = {
         workspace: {
-          activeLeaf: { view: new PdfView(file, containerEl) },
           on: vi.fn(),
           off: vi.fn(),
-          getActiveViewOfType: vi.fn(),
+          getActiveViewOfType: vi.fn((type: unknown) =>
+            type === MarkdownView ? null : pdfView,
+          ),
         },
         vault: {
           on: vi.fn(),
@@ -297,12 +304,14 @@ describe("ObsidianBridge", () => {
           }),
         }),
       });
+      const pdfView = new PdfView(file);
       const mockApp = {
         workspace: {
-          activeLeaf: { view: new PdfView(file) },
           on: vi.fn(),
           off: vi.fn(),
-          getActiveViewOfType: vi.fn(),
+          getActiveViewOfType: vi.fn((type: unknown) =>
+            type === MarkdownView ? null : pdfView,
+          ),
         },
         vault: {
           on: vi.fn(),
@@ -369,12 +378,14 @@ describe("ObsidianBridge", () => {
             .filter(([name]: [string]) => name === "active-leaf-change")
             .forEach(([, handler]: [string, () => void]) => handler());
         const focus = (view: { getViewType(): string }) => {
-          mockApp.workspace.activeLeaf = { view };
           const isNote = view.getViewType() === "markdown";
           mockApp.workspace.activeEditor = isNote ? view : null;
-          mockApp.workspace.getActiveViewOfType = vi.fn(() =>
-            isNote ? view : null,
-          );
+          mockApp.workspace.getActiveViewOfType = vi.fn((type: unknown) => {
+            if (type === MarkdownView) {
+              return isNote ? view : null;
+            }
+            return view;
+          });
           onLeafChange();
         };
         const audioStore = createTestAudioStore();
@@ -419,12 +430,14 @@ describe("ObsidianBridge", () => {
 
     it("should show a notice when the active PDF view has no file", async () => {
       const PdfView = FileView as unknown as new (file: unknown) => FileView;
+      const pdfView = new PdfView(null);
       const mockApp = {
         workspace: {
-          activeLeaf: { view: new PdfView(null) },
           on: vi.fn(),
           off: vi.fn(),
-          getActiveViewOfType: vi.fn(),
+          getActiveViewOfType: vi.fn((type: unknown) =>
+            type === MarkdownView ? null : pdfView,
+          ),
         },
         vault: {
           on: vi.fn(),

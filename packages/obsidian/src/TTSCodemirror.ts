@@ -60,8 +60,7 @@ function playerPanel(
   sink: AudioSink,
   obsidian: ObsidianBridge,
 ): Panel {
-  const dom = document.createElement("div");
-  dom.classList.add("tts-toolbar");
+  const dom = createDiv({ cls: "tts-toolbar" });
   // A hover popover's editor closes on any click whose target isn't inside it.
   // Buttons here re-render on click (pause becomes resume), which detaches the
   // target before the click reaches the window. Obsidian skips clicks that are

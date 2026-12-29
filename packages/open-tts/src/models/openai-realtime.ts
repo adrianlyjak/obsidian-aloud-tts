@@ -107,7 +107,7 @@ export async function callOpenAIRealtimeSpeech(
   const abort = (): void => request.abort(callerSignal?.reason);
   callerSignal?.addEventListener("abort", abort, { once: true });
   if (callerSignal?.aborted) abort();
-  const timeout = setTimeout(() => {
+  const timeout = window.setTimeout(() => {
     request.abort(new TTSErrorInfo("OpenAI Realtime speech request timed out"));
   }, REQUEST_TIMEOUT_MS);
 
@@ -173,7 +173,7 @@ export async function callOpenAIRealtimeSpeech(
       pcmMetadata: { sampleRate: SAMPLE_RATE, channels: 1, bitDepth: 16 },
     };
   } finally {
-    clearTimeout(timeout);
+    window.clearTimeout(timeout);
     callerSignal?.removeEventListener("abort", abort);
   }
 }
@@ -184,9 +184,13 @@ function collectRealtimeAudio(
   clientSecret: string,
   signal: AbortSignal,
 ): Promise<ArrayBuffer> {
+  const toError = (reason: unknown): Error =>
+    reason instanceof Error || reason instanceof DOMException
+      ? reason
+      : new Error(String(reason));
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(signal.reason);
+      reject(toError(signal.reason));
       return;
     }
     let socket: WebSocket;
@@ -209,7 +213,7 @@ function collectRealtimeAudio(
     };
     const fail = (error: unknown): void => {
       cleanup();
-      reject(error);
+      reject(toError(error));
     };
     const abort = (): void => fail(signal.reason);
     signal.addEventListener("abort", abort, { once: true });

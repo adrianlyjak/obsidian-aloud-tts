@@ -118,7 +118,7 @@ const PollyVoiceComponent: React.FC<{ store: TTSPluginSettingsStore }> =
             fetchedVoices.length > 0 &&
             !fetchedVoices.find((v) => v.id === currentVoice)
           ) {
-            store.updateModelSpecificSettings("polly", {
+            await store.updateModelSpecificSettings("polly", {
               polly_voiceId: fetchedVoices[0].id,
             });
           }
@@ -131,7 +131,7 @@ const PollyVoiceComponent: React.FC<{ store: TTSPluginSettingsStore }> =
         }
       };
 
-      fetchVoices();
+      void fetchVoices();
     }, [accessKeyId, secretAccessKey, region, store]);
 
     const filteredVoices = React.useMemo(() => {
@@ -149,7 +149,7 @@ const PollyVoiceComponent: React.FC<{ store: TTSPluginSettingsStore }> =
       if (!currentVoiceId) return;
       const isCompatible = filteredVoices.some((v) => v.id === currentVoiceId);
       if (!isCompatible && filteredVoices.length > 0) {
-        store.updateModelSpecificSettings("polly", {
+        void store.updateModelSpecificSettings("polly", {
           polly_voiceId: filteredVoices[0].id,
         });
       }

@@ -119,7 +119,7 @@ export async function listInworldVoices(
 export async function validate200Inworld(response: Response) {
   const getErrorMessage = (body: unknown) => {
     // Inworld error format: { code: number, message: string, details: [] }
-    const err = body as any;
+    const err = body as { code?: number; message?: string } | null | undefined;
     return {
       error: {
         message: err?.message || "Unknown error",

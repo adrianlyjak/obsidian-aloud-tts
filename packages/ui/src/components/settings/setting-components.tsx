@@ -60,7 +60,7 @@ export const OptionSelectSetting: React.FC<OptionSelectSettingProps> = observer(
   ({ name, description, store, provider, fieldName, options }) => {
     const onChange = React.useCallback(
       (value: string) => {
-        store.updateModelSpecificSettings(provider, {
+        void store.updateModelSpecificSettings(provider, {
           [fieldName]: value,
         });
       },
@@ -131,11 +131,11 @@ export const TextInputSetting: React.FC<TextInputSettingProps> = observer(
 
           if (valid || !value) {
             if (provider) {
-              store.updateModelSpecificSettings(provider, {
+              void store.updateModelSpecificSettings(provider, {
                 [fieldName]: value,
               });
             } else {
-              store.updateSettings({ [fieldName]: value });
+              void store.updateSettings({ [fieldName]: value });
             }
           }
         },
@@ -206,7 +206,7 @@ export const SliderSetting: React.FC<SliderSettingProps> = observer(
             return;
           }
 
-          store.updateModelSpecificSettings(provider, {
+          void store.updateModelSpecificSettings(provider, {
             [fieldName]: nextValue,
           });
         },
@@ -267,7 +267,7 @@ export const TextareaSetting: React.FC<TextareaSettingProps> = observer(
     const onChange: React.ChangeEventHandler<HTMLTextAreaElement> =
       React.useCallback(
         (evt) => {
-          store.updateModelSpecificSettings(provider, {
+          void store.updateModelSpecificSettings(provider, {
             [fieldName]: evt.target.value,
           });
         },
@@ -307,7 +307,7 @@ export const CheckboxSetting: React.FC<CheckboxSettingProps> = observer(
     const onChange: React.ChangeEventHandler<HTMLInputElement> =
       React.useCallback(
         (evt) => {
-          store.updateModelSpecificSettings(provider, {
+          void store.updateModelSpecificSettings(provider, {
             [fieldName]: evt.target.checked,
           });
         },

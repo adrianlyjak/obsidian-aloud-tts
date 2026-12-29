@@ -160,7 +160,7 @@ const OpenAIVoiceComponent: React.FC<{
       return;
     }
     if (voices.length > 0) {
-      store.updateModelSpecificSettings("openai", {
+      void store.updateModelSpecificSettings("openai", {
         openai_ttsVoice: voices[0].value,
       });
     }

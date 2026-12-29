@@ -43,8 +43,9 @@ export const TTSControlMenuContent = observer(
           onClose();
         }
       };
-      document.addEventListener("keydown", handleKeyDown);
-      return () => document.removeEventListener("keydown", handleKeyDown);
+      const doc = activeDocument;
+      doc.addEventListener("keydown", handleKeyDown);
+      return () => doc.removeEventListener("keydown", handleKeyDown);
     }, [onClose]);
 
     const handleSpeedChange = (

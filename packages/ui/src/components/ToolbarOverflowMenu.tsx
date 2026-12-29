@@ -19,7 +19,8 @@ export function ToolbarOverflowMenu({
   const rootRef = React.useRef<HTMLSpanElement | null>(null);
 
   React.useEffect(() => {
-    if (!isOpen) {
+    const doc = rootRef.current?.ownerDocument;
+    if (!isOpen || !doc) {
       return;
     }
 
@@ -30,12 +31,13 @@ export function ToolbarOverflowMenu({
       setIsOpen(false);
     };
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    doc.addEventListener("mousedown", handleClickOutside);
+    return () => doc.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
   React.useEffect(() => {
-    if (!isOpen) {
+    const doc = rootRef.current?.ownerDocument;
+    if (!isOpen || !doc) {
       return;
     }
 
@@ -45,8 +47,8 @@ export function ToolbarOverflowMenu({
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    doc.addEventListener("keydown", handleKeyDown);
+    return () => doc.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
   return (

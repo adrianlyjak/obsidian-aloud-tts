@@ -193,19 +193,19 @@ class AudioStoreImpl implements AudioStore {
     const getExpiryMillis = () => this.system.settings.cacheDurationMillis;
 
     // expire on startup
-    this.system.storage.expire(getExpiryMillis());
+    void this.system.storage.expire(getExpiryMillis());
 
-    let expireTimer: ReturnType<typeof setInterval> | undefined;
+    let expireTimer: number | undefined;
     const restartInterval = () => {
-      clearInterval(expireTimer);
+      window.clearInterval(expireTimer);
       const ageInMillis = getExpiryMillis();
       const checkFrequency = ageInMillis / 16;
       // check at most once per minute, and at least once per hour
       const minCheckFrequency = 1000; //* 60;
       const maxCheckFrequency = 1000 * 60; //* 60;
-      expireTimer = setInterval(
+      expireTimer = window.setInterval(
         () => {
-          this.system.storage.expire(ageInMillis);
+          void this.system.storage.expire(ageInMillis);
         },
         Math.min(
           maxCheckFrequency,
@@ -236,7 +236,7 @@ class AudioStoreImpl implements AudioStore {
       shutdown: () => {
         cancelReaction();
         cancelRateReaction();
-        clearInterval(expireTimer);
+        window.clearInterval(expireTimer);
       },
     });
   }

@@ -172,22 +172,22 @@ export function hexToArrayBuffer(hex: string): ArrayBuffer {
   const length = clean.length / 2;
   const array = new Uint8Array(length);
   for (let i = 0; i < length; i++) {
-    const byte = clean.substr(i * 2, 2);
+    const byte = clean.slice(i * 2, i * 2 + 2);
     array[i] = parseInt(byte, 16);
   }
   return array.buffer;
 }
 
-export function debounce<Args extends any[]>(
+export function debounce<Args extends unknown[]>(
   cb: (...args: Args) => void,
   wait: number,
 ): (...args: Args) => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: number | undefined;
   const callable = (...args: Args) => {
     if (timer) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
-    timer = setTimeout(() => cb(...args), wait);
+    timer = window.setTimeout(() => cb(...args), wait);
   };
   return callable;
 }

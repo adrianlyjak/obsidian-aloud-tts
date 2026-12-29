@@ -76,7 +76,7 @@ const OpenAICompatibleAPIBaseURLComponent: React.FC<{
     try {
       new URL(url);
       return true;
-    } catch (e) {
+    } catch {
       return false;
     }
   }

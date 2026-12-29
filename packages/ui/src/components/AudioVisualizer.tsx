@@ -234,11 +234,11 @@ export function attachVisualizationToDom(
     return bar;
   });
 
-  let frameId: ReturnType<typeof requestAnimationFrame> | undefined;
+  let frameId: ReturnType<typeof window.requestAnimationFrame> | undefined;
   let lastFrameMs = performance.now();
 
   function draw(now: number = performance.now()): void {
-    frameId = requestAnimationFrame(draw);
+    frameId = window.requestAnimationFrame(draw);
 
     // Clamp timestep so backgrounded tabs cannot destabilize spring integration
     const dtSec = Math.min(0.032, Math.max(0.001, (now - lastFrameMs) / 1000));
@@ -292,7 +292,7 @@ export function attachVisualizationToDom(
 
   function stopDrawing(): void {
     if (frameId !== undefined) {
-      cancelAnimationFrame(frameId);
+      window.cancelAnimationFrame(frameId);
       frameId = undefined;
     }
   }

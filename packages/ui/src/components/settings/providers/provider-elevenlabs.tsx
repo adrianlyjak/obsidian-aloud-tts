@@ -75,7 +75,7 @@ const ElevenLabsModelComponent: React.FC<{
       }
     };
 
-    fetchModels();
+    void fetchModels();
   }, [apiKey]);
 
   const modelOptions = (models.length > 0 ? models : fallbackOptions).map(
@@ -139,7 +139,7 @@ const ElevenLabsVoiceComponent: React.FC<{
           (prevVoice && !currentVoice ? [prevVoice] : []).concat(fetchedVoices),
         );
         if (!currentVoice && !prevVoice && fetchedVoices.length > 0) {
-          store.updateModelSpecificSettings("elevenlabs", {
+          await store.updateModelSpecificSettings("elevenlabs", {
             elevenlabs_voice: fetchedVoices[0].voice_id,
           });
         }
@@ -150,7 +150,7 @@ const ElevenLabsVoiceComponent: React.FC<{
       }
     };
 
-    fetchVoices();
+    void fetchVoices();
   }, [apiKey, store, voiceCategory]);
 
   const handleVoiceUpdated = useCallback((v: string) => {
@@ -233,7 +233,7 @@ const ElevenLabsStabilityComponent: React.FC<{
   const onChange: React.ChangeEventHandler<HTMLInputElement> =
     React.useCallback(
       (evt) => {
-        store.updateModelSpecificSettings("elevenlabs", {
+        void store.updateModelSpecificSettings("elevenlabs", {
           elevenlabs_stability: parseFloat(evt.target.value),
         });
       },
@@ -271,7 +271,7 @@ const ElevenLabsSimilarityComponent: React.FC<{
   const onChange: React.ChangeEventHandler<HTMLInputElement> =
     React.useCallback(
       (evt) => {
-        store.updateModelSpecificSettings("elevenlabs", {
+        void store.updateModelSpecificSettings("elevenlabs", {
           elevenlabs_similarity: parseFloat(evt.target.value),
         });
       },

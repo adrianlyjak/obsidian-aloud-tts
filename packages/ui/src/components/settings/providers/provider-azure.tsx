@@ -86,7 +86,7 @@ const AzureVoiceComponent: React.FC<{
           fetchedVoices.length > 0 &&
           !fetchedVoices.find((v) => v.id === currentVoice)
         ) {
-          store.updateModelSpecificSettings("azure", {
+          await store.updateModelSpecificSettings("azure", {
             azure_voice: fetchedVoices[0].id,
           });
         }
@@ -99,7 +99,7 @@ const AzureVoiceComponent: React.FC<{
       }
     };
 
-    fetchVoices();
+    void fetchVoices();
   }, [apiKey, region, store]);
 
   // Group voices by locale for better organization

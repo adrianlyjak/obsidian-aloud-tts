@@ -63,13 +63,15 @@ vi.mock("open-tts/browser", () => ({
 }));
 
 vi.mock("./ObsidianBridge", () => ({
-  ObsidianBridgeImpl: vi.fn(() => ({
-    triggerSelection: vi.fn(),
-    exportAudio: vi.fn(),
-    playSelection: vi.fn(),
-    playClipboard: vi.fn(),
-    destroy: vi.fn(),
-  })),
+  ObsidianBridgeImpl: vi.fn(function () {
+    return {
+      triggerSelection: vi.fn(),
+      exportAudio: vi.fn(),
+      playSelection: vi.fn(),
+      playClipboard: vi.fn(),
+      destroy: vi.fn(),
+    };
+  }),
 }));
 
 vi.mock("./ObsidianPlayer", () => ({

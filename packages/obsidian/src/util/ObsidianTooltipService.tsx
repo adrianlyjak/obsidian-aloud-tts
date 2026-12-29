@@ -12,7 +12,7 @@ export class ObsidianTooltipService implements TooltipService {
     const obsidianOptions: ObsidianTooltipOptions | undefined = options
       ? {
           delay: options.delay,
-          placement: options.placement as any, // Obsidian has stricter placement types
+          placement: options.placement as ObsidianTooltipOptions["placement"],
         }
       : undefined;
 

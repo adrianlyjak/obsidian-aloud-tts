@@ -71,7 +71,7 @@ const InworldVoiceComponent: React.FC<{
         );
 
         if (!currentVoiceExists && fetchedVoices.length > 0) {
-          store.updateModelSpecificSettings("inworld", {
+          await store.updateModelSpecificSettings("inworld", {
             inworld_voiceId: fetchedVoices[0].voiceId,
           });
         }
@@ -82,7 +82,7 @@ const InworldVoiceComponent: React.FC<{
       }
     };
 
-    fetchVoices();
+    void fetchVoices();
   }, [apiKey, store.settings]); // Depend on settings object for latest config
 
   const voiceOptions = voices.map((voice) => ({

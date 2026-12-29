@@ -187,7 +187,7 @@ export function createTextChangeHandler(
         const removedText = update.startState.doc.sliceString(fromA, toA);
 
         // Defer the update to avoid updating during update
-        setTimeout(() => {
+        window.setTimeout(() => {
           const updates: TextEdit[] = [];
           if (removedText) {
             updates.push({
@@ -232,11 +232,10 @@ export function createPlayerSynchronizer(
   };
 
   return mobx.reaction(
-    () =>
-      ({
-        state: playerToCodeMirrorState(player),
-        editorView: bridge.activeEditor,
-      }) as State,
+    (): State => ({
+      state: playerToCodeMirrorState(player),
+      editorView: bridge.activeEditor,
+    }),
     ({ state: newState, editorView: newEditor }: State, previous?: State) => {
       if (previous?.editorView && previous.editorView !== newEditor) {
         previous.editorView.dispatch({

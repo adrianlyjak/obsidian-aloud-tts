@@ -15,12 +15,12 @@ export const POLLY_ENGINES = [
   {
     label: "Generative (coming soon)",
     value: "generative",
-    disabled: true as any,
+    disabled: true,
   },
   {
     label: "Long-form (coming soon)",
     value: "long-form",
-    disabled: true as any,
+    disabled: true,
   },
 ] as const;
 
@@ -168,8 +168,15 @@ export async function listPollyVoices(
     headers: signed.headers,
   });
   await validate200Polly(response);
-  const data = await response.json();
-  return (data.Voices || []).map((v: any) => ({
+  const data = (await response.json()) as {
+    Voices?: Array<{
+      Id: string;
+      Name: string;
+      LanguageName: string;
+      SupportedEngines?: unknown;
+    }>;
+  };
+  return (data.Voices || []).map((v) => ({
     id: v.Id,
     name: v.Name,
     languageName: v.LanguageName,
@@ -194,7 +201,7 @@ async function validate200Polly(response: Response) {
           },
         };
       }
-    } catch (ex) {
+    } catch {
       // ignore parse errors
     }
     throw new TTSErrorInfo(

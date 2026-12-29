@@ -52,7 +52,7 @@ export class WebBridgeImpl implements WebObsidianBridge {
     }
 
     if (text.trim()) {
-      this.store.startPlayer({
+      void this.store.startPlayer({
         filename: "editor.md",
         text,
         start,
@@ -63,7 +63,7 @@ export class WebBridgeImpl implements WebObsidianBridge {
 
   playDetached = (text: string) => {
     this.detachedAudio = true;
-    this.store.startPlayer({
+    void this.store.startPlayer({
       filename: "detached.md",
       text,
       start: 0,
@@ -89,12 +89,12 @@ export class WebBridgeImpl implements WebObsidianBridge {
 
   saveDocumentAudio = async () => {
     if (!this.activeEditor) {
-      alert("Open or focus an editor first.");
+      console.warn("Open or focus an editor first.");
       return;
     }
     const text = this.activeEditor.state.doc.toString();
     if (!text.trim()) {
-      alert("No text in the editor to convert.");
+      console.warn("No text in the editor to convert.");
       return;
     }
     try {
@@ -106,7 +106,6 @@ export class WebBridgeImpl implements WebObsidianBridge {
         return;
       }
       console.error("Couldn't save document audio!", ex);
-      alert("Failed to save audio");
     }
   };
 
@@ -119,24 +118,17 @@ export class WebBridgeImpl implements WebObsidianBridge {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   exportAudio = async (text: string, replaceSelection?: boolean) => {
     if (!text.trim()) {
-      alert("No text to export");
+      console.warn("No text to export");
       return;
     }
 
     try {
-      // Generate audio using the audio store
       const audioData = await this.store.exportAudio(text);
-
-      // Create a blob and download it
-      const blob = new Blob([audioData], { type: "audio/mpeg" });
-      const url = URL.createObjectURL(blob);
-
-      // Create filename
       const hash = this.hashString(text).toString(16).slice(0, 8);
       const prefix = text
         .replace(/\s/g, "-")
@@ -144,20 +136,9 @@ export class WebBridgeImpl implements WebObsidianBridge {
         .slice(0, 20)
         .replace(/-+$/, "");
       const filename = `${prefix}-${hash}.mp3`;
-
-      // Trigger download
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      alert(`Exported ${filename}`);
+      this.downloadBlob(audioData, filename);
     } catch (ex) {
       console.error("Couldn't export audio!", ex);
-      alert("Failed to export audio");
     }
   };
 

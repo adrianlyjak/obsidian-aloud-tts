@@ -137,7 +137,7 @@ export async function validate200(
     try {
       const jsonBody = await response.json();
       body = getErrorMessage(jsonBody);
-    } catch (ex) {
+    } catch {
       // nothing
     }
     throw new TTSErrorInfo(

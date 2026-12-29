@@ -64,7 +64,7 @@ const FishVoiceSourceComponent: React.FC<{
 }> = observer(({ store }) => {
   const onChange = React.useCallback(
     (value: string) => {
-      store.updateModelSpecificSettings("fish", {
+      void store.updateModelSpecificSettings("fish", {
         fish_voiceSource: value as FishVoiceSource,
       });
     },
@@ -121,7 +121,7 @@ const FishVoiceSelectComponent: React.FC<{
         );
 
         if (!currentVoiceExists && firstUsableVoice) {
-          store.updateModelSpecificSettings("fish", {
+          await store.updateModelSpecificSettings("fish", {
             fish_voiceId: firstUsableVoice.id,
           });
         }
@@ -132,7 +132,7 @@ const FishVoiceSelectComponent: React.FC<{
       }
     };
 
-    fetchVoices();
+    void fetchVoices();
   }, [apiKey, store]);
 
   if (error) {

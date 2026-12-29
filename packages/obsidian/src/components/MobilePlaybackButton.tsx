@@ -19,8 +19,7 @@ export class MobilePlaybackButtonHost {
     bridge: ObsidianBridge,
     onOpenMenu: () => void,
   ) {
-    this.container = document.createElement("div");
-    document.body.appendChild(this.container);
+    this.container = activeDocument.body.createDiv();
 
     this.root = createRoot(this.container);
     this.root.render(

@@ -67,7 +67,7 @@ export const CommandBar: React.FC<{
       const text = getSelectedText(editor);
 
       if (text.trim()) {
-        obsidian.exportAudio(text, false);
+        void obsidian.exportAudio(text, false);
       }
     }, [editor, obsidian]);
 
@@ -75,20 +75,6 @@ export const CommandBar: React.FC<{
       obsidian?.saveDocumentAudio().catch((ex) => {
         console.error("Couldn't save document audio!", ex);
       });
-    }, [obsidian]);
-
-    const _handleExportFromClipboard = useCallback(async () => {
-      if (!obsidian) return;
-
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text.trim()) {
-          obsidian.exportAudio(text, false);
-        }
-      } catch (ex) {
-        console.error("Failed to read clipboard", ex);
-        alert("Failed to read clipboard");
-      }
     }, [obsidian]);
 
     return (

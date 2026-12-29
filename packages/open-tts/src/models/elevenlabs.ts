@@ -150,9 +150,11 @@ export async function listElevenLabsVoices(
   );
 
   await validate200ElevenLabs(response);
-  const data = await response.json();
+  const data = (await response.json()) as {
+    voices: Array<ElevenLabsVoice & { category?: string }>;
+  };
 
-  return data.voices.map((voice: any) => ({
+  return data.voices.map((voice) => ({
     ...voice,
     voice_id: voice.voice_id,
     name: voice.name,
@@ -170,9 +172,12 @@ export async function listElevenLabsModels(
   });
 
   await validate200ElevenLabs(response);
-  const data = await response.json();
+  const data = (await response.json()) as Array<{
+    model_id: string;
+    name: string;
+  }>;
 
-  return data.map((model: any) => ({
+  return data.map((model) => ({
     id: model.model_id,
     name: model.name,
   }));
@@ -194,7 +199,7 @@ async function validate200ElevenLabs(response: Response) {
           },
         };
       }
-    } catch (ex) {
+    } catch {
       // Failed to parse JSON, use generic error
     }
 

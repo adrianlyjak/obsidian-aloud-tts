@@ -56,7 +56,7 @@ export class ChunkPlayer {
     });
 
     this._rotateTimelineEpoch();
-    this._activate();
+    void this._activate();
   }
 
   _rotateTimelineEpoch() {
@@ -298,7 +298,7 @@ export class ChunkPlayer {
     }
     this.isDestroyed = true;
     this.chunkLoader.destroy();
-    this._clearAudio().then(() => {});
+    void this._clearAudio();
     this._deactivate();
   }
 
@@ -461,7 +461,7 @@ function nextToLoad(
     active.audio.chunks.length,
     active.position + maxBufferAhead,
   );
-  const [_, loadedHigh] = getLoadedRange(active);
+  const [, loadedHigh] = getLoadedRange(active);
   return loadedHigh < max ? loadedHigh : null;
 }
 
@@ -519,7 +519,7 @@ export function getPositionAccordingToPlayback(
       return { type: "Position", position };
     }
   }
-  const lastLoadedPosition = loaded[loaded.length - 1]!.position;
+  const lastLoadedPosition = loaded[loaded.length - 1].position;
   return {
     type: "AfterLoaded",
     position: Math.min(lastLoadedPosition + 1, active.audio.chunks.length),

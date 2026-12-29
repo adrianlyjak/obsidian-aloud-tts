@@ -46,7 +46,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Features',
-					autogenerate: { directory: 'features' },
+					items: [{ autogenerate: { directory: 'features' } }],
 				},
 				{
 					label: 'Configuration',
@@ -54,7 +54,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Customization',
-					autogenerate: { directory: 'customization' },
+					items: [{ autogenerate: { directory: 'customization' } }],
 				},
 			],
 		}),

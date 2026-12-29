@@ -128,8 +128,8 @@ export function Spinner({
 
   React.useEffect(() => {
     if (delay > 0) {
-      const timer = setTimeout(() => setVisible(true), delay);
-      return () => clearTimeout(timer);
+      const timer = window.setTimeout(() => setVisible(true), delay);
+      return () => window.clearTimeout(timer);
     } else {
       setVisible(true);
     }
