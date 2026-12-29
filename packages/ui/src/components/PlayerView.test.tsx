@@ -205,4 +205,17 @@ describe("PlayerView", () => {
     expect(screen.getByText("Saving document audio... 1 of 3")).toBeTruthy();
     expect(screen.queryByText(/chunks/)).toBeNull();
   });
+
+  it("opens and closes the playback speed slider when toggling the speed button", async () => {
+    await renderPlayerView();
+
+    const trigger = screen.getByRole("button", { name: "Playback speed" });
+    expect(screen.queryByRole("slider", { name: "Playback speed" })).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole("slider", { name: "Playback speed" })).toBeTruthy();
+
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("slider", { name: "Playback speed" })).toBeNull();
+  });
 });

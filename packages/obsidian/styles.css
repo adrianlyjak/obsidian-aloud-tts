@@ -67,10 +67,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tts-speed-button.is-active {
-  background-color: var(--background-modifier-hover);
-}
-
 .tts-speed-popover {
   position: absolute;
   top: calc(100% + 4px);
