@@ -6,6 +6,7 @@ import {
   AudioTextChunk,
   TTSPluginSettings,
 } from "open-tts";
+import { highlightPainterFor } from "./highlightRegistry";
 import { RenderedHighlighter } from "./RenderedHighlighter";
 
 const IDLE_POLL_MILLIS = 250;
@@ -32,6 +33,19 @@ function findEmbedContent(
     }
   }
   return null;
+}
+
+/** Whether the text being read is in an embed whose highlighter scrolls to it */
+export function isEmbedScrolledByHighlighter(
+  view: EditorView,
+  player: AudioStore,
+): boolean {
+  const chunk = player.activeText?.currentChunk;
+  if (!chunk?.embedded || chunk.timelineStartSeconds == null) {
+    return false;
+  }
+  const content = findEmbedContent(view, chunk);
+  return !!content && !!highlightPainterFor(content);
 }
 
 /**

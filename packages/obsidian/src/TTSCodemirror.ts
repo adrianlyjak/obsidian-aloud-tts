@@ -11,6 +11,7 @@ import {
   createTTSHighlightExtension,
   createWordHighlightExtension,
   createEmbedHighlightExtension,
+  isEmbedScrolledByHighlighter,
   ObsidianLoadingWidgetFactory,
   PlayerView,
 } from "@open-tts/ui";
@@ -161,6 +162,11 @@ export function TTSCodeMirror(
       ({ from, to }) => {
         const obsidianEditor = obsidian.activeObsidianEditor;
         if (!obsidianEditor) {
+          return;
+        }
+        // scrolling to the whole embed would fight scrolling to its sentence
+        const editorView = obsidian.activeEditor;
+        if (editorView && isEmbedScrolledByHighlighter(editorView, player)) {
           return;
         }
         const fromPos = obsidianEditor.offsetToPos(from);

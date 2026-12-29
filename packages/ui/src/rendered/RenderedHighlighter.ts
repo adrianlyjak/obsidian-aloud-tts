@@ -10,6 +10,7 @@ import {
 import { findTextRange } from "./findTextRange";
 import { findWordRanges } from "./findWordRanges";
 import { HighlightPainter, highlightPainterFor } from "./highlightRegistry";
+import { scrollRangeIntoView } from "./scrollRangeIntoView";
 
 /** CSS Highlight API registry names, styled with ::highlight() in styles.css */
 export const SENTENCE_HIGHLIGHT = "tts-rendered-sentence";
@@ -51,8 +52,6 @@ export class RenderedHighlighter {
     private sink: AudioSink,
     private settings: TTSPluginSettings,
     private findRoot: RenderedRootFinder,
-    private scrollIntoView: (element: Element) => void = (element) =>
-      element.scrollIntoView({ block: "nearest" }),
   ) {}
 
   update(): void {
@@ -121,13 +120,16 @@ export class RenderedHighlighter {
     const painter = this.painter!;
     painter.set(SENTENCE_HIGHLIGHT, match.sentence);
     painter.delete(WORD_HIGHLIGHT);
-    const start = match.sentence.startContainer;
-    const element =
-      start.nodeType === Node.ELEMENT_NODE
-        ? (start as Element)
-        : start.parentElement;
-    if (element && this.player.autoScrollEnabled) {
-      this.scrollIntoView(element);
+    if (!this.player.autoScrollEnabled) {
+      return;
+    }
+    if (!match.matched) {
+      // where the sentence is isn't known, so move no more than needed
+      this.player.markProgrammaticScroll();
+      match.root.scrollIntoView({ block: "nearest" });
+    } else if (scrollRangeIntoView(match.sentence)) {
+      // an editor turns autoscroll off when someone else scrolls it
+      this.player.markProgrammaticScroll();
     }
   }
 
