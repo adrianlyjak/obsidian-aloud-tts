@@ -22,22 +22,14 @@ function makeDecodedAudio(
   };
 }
 
-function makeSpeechLikeSignal(
+function makeTone(
   sampleRate: number,
+  seconds: number,
   amplitude: number,
 ): Float32Array {
-  const samples = new Float32Array(sampleRate);
-  // Multi-formant voiced signal across F0 (180Hz), F1 (420/750Hz), F2 (1400/2200Hz), F3 (3100Hz)
+  const samples = new Float32Array(Math.floor(sampleRate * seconds));
   for (let i = 0; i < samples.length; i++) {
-    const t = i / sampleRate;
-    samples[i] =
-      amplitude *
-      (0.38 * Math.sin(2 * Math.PI * 180 * t) +
-        0.26 * Math.sin(2 * Math.PI * 420 * t) +
-        0.16 * Math.sin(2 * Math.PI * 750 * t) +
-        0.1 * Math.sin(2 * Math.PI * 1400 * t) +
-        0.06 * Math.sin(2 * Math.PI * 2200 * t) +
-        0.04 * Math.sin(2 * Math.PI * 3100 * t));
+    samples[i] = amplitude * Math.sin((2 * Math.PI * 260 * i) / sampleRate);
   }
   return samples;
 }
@@ -79,7 +71,7 @@ describe("AudioVisualizer", () => {
     ).toHaveLength(0);
   });
 
-  it("balances left and right bars across voiced formants and adapts to quiet voices", () => {
+  it("shapes voiced audio into a centered diamond silhouette and adapts to quiet voices", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -88,10 +80,8 @@ describe("AudioVisualizer", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const sampleRate = 48000;
-    // Deliberately quiet voice (-18dB below full scale) with realistic -6dB/oct formant rolloff
-    const samples = makeSpeechLikeSignal(sampleRate, 0.12);
-
-    const audio = { currentTime: 0.2, paused: false } as HTMLAudioElement;
+    const samples = makeTone(sampleRate, 0.8, 0.08);
+    const audio = { currentTime: 0.4, paused: false } as HTMLAudioElement;
     const decoded = makeDecodedAudio(sampleRate, samples);
 
     const { container } = render(
@@ -112,12 +102,53 @@ describe("AudioVisualizer", () => {
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
 
-    const leftMean = (scales[0] + scales[1] + scales[2]) / 3;
-    const rightMean = (scales[3] + scales[4] + scales[5]) / 3;
+    // Center rises strongly above shoulders and outer wings (diamond, never a square)
+    expect(scales[2]).toBeGreaterThan(0.8);
+    expect(scales[3]).toBeGreaterThan(0.8);
+    expect(scales[2]).toBeGreaterThan(scales[1] + 0.12);
+    expect(scales[1]).toBeGreaterThan(scales[0] + 0.12);
+    // Symmetric left vs right on steady audio
+    expect(Math.abs(scales[0] - scales[5])).toBeLessThan(0.02);
+    expect(Math.abs(scales[1] - scales[4])).toBeLessThan(0.02);
+    expect(Math.abs(scales[2] - scales[3])).toBeLessThan(0.02);
+  });
 
-    // Expressive peak height even for a quiet voice, and balanced left vs right
-    expect(Math.max(...scales)).toBeGreaterThan(0.75);
-    expect(Math.min(...scales)).toBeGreaterThan(0.45);
-    expect(Math.abs(leftMean - rightMean)).toBeLessThan(0.15);
+  it("rolls syllable onsets across the bars in playback order", () => {
+    let scheduled: FrameRequestCallback | undefined;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      scheduled = cb;
+      return 1;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const sampleRate = 24000;
+    const samples = new Float32Array(sampleRate); // 1s: silent 0..0.5s, voiced 0.5..1.0s
+    const voiced = makeTone(sampleRate, 0.5, 0.3);
+    samples.set(voiced, sampleRate / 2);
+
+    // At t = 0.45s, right bars (+60ms, +100ms) already see the incoming syllable while left bars see silence
+    const audio = { currentTime: 0.45, paused: false } as HTMLAudioElement;
+    const decoded = makeDecodedAudio(sampleRate, samples);
+
+    const { container } = render(
+      <AudioVisualizer
+        audioElement={audio}
+        decodedAudio={decoded}
+        timelineStartSeconds={0}
+      />,
+    );
+
+    let now = performance.now();
+    for (let frame = 0; frame < 6; frame++) {
+      now += 16;
+      scheduled?.(now);
+    }
+
+    const scales = Array.from(
+      container.querySelectorAll(".tts-audio-visualizer-bar"),
+    ).map(parseScaleY);
+
+    expect(scales[4]).toBeGreaterThan(scales[1] + 0.2);
+    expect(scales[5]).toBeGreaterThan(scales[0] + 0.15);
   });
 });

@@ -166,9 +166,6 @@ importers:
       '@codemirror/view':
         specifier: ^6.34.1
         version: 6.34.1
-      fft.js:
-        specifier: ^4.0.4
-        version: 4.0.4
       lucide-react:
         specifier: ^0.526.0
         version: 0.526.0(react@18.3.1)
@@ -2168,9 +2165,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fft.js@4.0.4:
-    resolution: {integrity: sha512-f9c00hphOgeQTlDyavwTtu6RiK8AIFjD6+jvXkNkpeQ7rirK3uFWVpalkoS4LAwbdX7mfZ8aoBfFVQX1Re/8aw==}
 
   file-entry-cache@6.0.1:
     resolution: {integrity: sha512-7Gps/XWymbLk2QLYK4NzpMOrYjMhdIxXuIvy2QBsLE6ljuodKvdkWs/cpyJJ3CVIVpH0Oi1Hvg1ovbMzLdFBBg==}
@@ -4306,7 +4300,7 @@ snapshots:
 
   '@babel/code-frame@7.27.1':
     dependencies:
-      '@babel/helper-validator-identifier': 7.27.1
+      '@babel/helper-validator-identifier': 7.28.5
       js-tokens: 4.0.0
       picocolors: 1.1.1
 
@@ -6200,8 +6194,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.3):
     optionalDependencies:
       picomatch: 4.0.3
-
-  fft.js@4.0.4: {}
 
   file-entry-cache@6.0.1:
     dependencies:
