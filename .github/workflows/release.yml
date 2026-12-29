@@ -1,9 +1,6 @@
 name: Release Obsidian plugin
 
 on:
-  pull_request:
-    branches:
-      - "*"
   push:
     tags:
       - "*"
@@ -14,8 +11,92 @@ on:
         required: true
         type: string
 
+permissions: {}
+
 jobs:
   build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - name: Validate release version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_VERSION"
+          else
+            tag="${GITHUB_REF#refs/tags/}"
+          fi
+          if [[ ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release semver tag: $tag" >&2
+            exit 1
+          fi
+          pkg_ver=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
+          if [ "$tag" != "$pkg_ver" ]; then
+            echo "Release version ($tag) does not match package.json ($pkg_ver)" >&2
+            exit 1
+          fi
+          if ! echo "$tag" | grep -qE -- '-(rc|alpha|beta)'; then
+            manifest_ver=$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")
+            if [ "$tag" != "$manifest_ver" ]; then
+              echo "Release version ($tag) does not match manifest.json ($manifest_ver)" >&2
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Verify open-tts provenance and digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).dependencies['open-tts']")
+          bash .github/scripts/verify-open-tts.sh download "$URL" "$RUNNER_TEMP/open-tts.tgz" --check-sha256 open-tts.sha256
+
+      - name: Build plugin
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          bash .github/scripts/verify-open-tts.sh installed "$RUNNER_TEMP/open-tts.tgz" node_modules/open-tts
+          pnpm audit
+          pnpm run lint
+          pnpm run format:check
+          pnpm run test
+          pnpm run build
+          pnpm run docs:build
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-assets
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -23,28 +104,12 @@ jobs:
       attestations: write
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Download release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          node-version: "24"
-
-      - name: Enable Corepack
-        run: |
-          corepack enable
-
-      - name: Build plugin
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm run lint
-          pnpm run format:check
-          pnpm run test
-          pnpm run build
-          pnpm run docs:build
+          name: release-assets
 
       - name: Generate artifact attestations
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
@@ -53,30 +118,22 @@ jobs:
             styles.css
 
       - name: Create release
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ github.event.inputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            tag="$INPUT_VERSION"
-          else
-            tag="${GITHUB_REF#refs/tags/}"
-          fi
-
-          # Check if this is a pre-release version
-          if echo "$tag" | grep -qE -- '-(rc|alpha|beta)'; then
-            # Pre-release version
-            gh release create "$tag" \
-              --title="$tag" \
+          set -euo pipefail
+          if echo "$TAG" | grep -qE -- '-(rc|alpha|beta)'; then
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title="$TAG" \
               --prerelease \
               --generate-notes \
               main.js manifest.json styles.css
           else
-            # Full release version
-            gh release create "$tag" \
-              --title="$tag" \
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title="$TAG" \
               --generate-notes \
               main.js manifest.json styles.css
           fi

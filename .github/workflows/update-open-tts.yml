@@ -8,17 +8,20 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
-  update:
+  verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.update.outputs.version }}
+      changed: ${{ steps.update.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -29,7 +32,9 @@ jobs:
         run: corepack enable
 
       - name: Update open-tts tarball and verify
+        id: update
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
@@ -39,11 +44,9 @@ jobs:
             exit 1
           fi
           URL="https://github.com/adrianlyjak/open-tts/releases/download/v${VER}/open-tts-${VER}.tgz"
-          echo "VER=$VER" >> "$GITHUB_ENV"
-          echo "URL=$URL" >> "$GITHUB_ENV"
+          export URL
 
-          # Verify the release tarball is reachable before editing package.json
-          curl -fsIL "$URL" >/dev/null
+          bash .github/scripts/verify-open-tts.sh download "$URL" "$RUNNER_TEMP/open-tts.tgz" --write-sha256 open-tts.sha256
 
           node -e '
             const fs = require("fs");
@@ -52,7 +55,8 @@ jobs:
             fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
           '
 
-          pnpm install
+          pnpm install --ignore-scripts
+          bash .github/scripts/verify-open-tts.sh installed "$RUNNER_TEMP/open-tts.tgz" node_modules/open-tts
           pnpm audit
           pnpm run lint
           pnpm run format:check
@@ -60,12 +64,63 @@ jobs:
           pnpm run build
           pnpm run docs:build
 
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if git diff --quiet package.json pnpm-lock.yaml open-tts.sha256; then
+            echo "Already on open-tts v${VER}; nothing to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload updated dependency manifests
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: open-tts-update
+          path: |
+            package.json
+            pnpm-lock.yaml
+            open-tts.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  open-pr:
+    needs: verify
+    if: needs.verify.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download updated dependency manifests
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: open-tts-update
+          path: _open_tts_update
+
       - name: Open or update pull request
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          if git diff --quiet package.json pnpm-lock.yaml; then
+          if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid semver version: $VER" >&2
+            exit 1
+          fi
+
+          cp _open_tts_update/package.json package.json
+          cp _open_tts_update/pnpm-lock.yaml pnpm-lock.yaml
+          cp _open_tts_update/open-tts.sha256 open-tts.sha256
+          rm -rf _open_tts_update
+
+          if git diff --quiet package.json pnpm-lock.yaml open-tts.sha256; then
             echo "Already on open-tts v${VER}; nothing to commit."
             exit 0
           fi
@@ -74,14 +129,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add package.json pnpm-lock.yaml
+          git add package.json pnpm-lock.yaml open-tts.sha256
           git commit -m "chore: update open-tts to v${VER}"
 
-          if git fetch origin "refs/heads/${BRANCH}" 2>/dev/null; then
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          if git -c "http.https://github.com/.extraheader=$AUTH_HEADER" fetch origin "refs/heads/${BRANCH}" 2>/dev/null; then
             REMOTE_SHA="$(git rev-parse FETCH_HEAD)"
-            git push --force-with-lease="refs/heads/${BRANCH}:${REMOTE_SHA}" -u origin "$BRANCH"
+            git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push --force-with-lease="refs/heads/${BRANCH}:${REMOTE_SHA}" -u origin "$BRANCH"
           else
-            git push -u origin "$BRANCH"
+            git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push -u origin "$BRANCH"
           fi
 
           if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')" -gt 0 ]; then
@@ -91,5 +147,5 @@ jobs:
               --base main \
               --head "$BRANCH" \
               --title "Update open-tts to v${VER}" \
-              --body "Updates the pinned \`open-tts\` tarball dependency to [v${VER}](https://github.com/adrianlyjak/open-tts/releases/tag/v${VER})."
+              --body "Updates the pinned \`open-tts\` tarball dependency and verified SHA-256 digest to [v${VER}](https://github.com/adrianlyjak/open-tts/releases/tag/v${VER})."
           fi
