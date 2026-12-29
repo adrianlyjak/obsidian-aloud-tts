@@ -8,7 +8,11 @@ import {
 } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
 import { OptionSelect } from "../option-select";
-import { OptionSelectSetting, TextInputSetting } from "../setting-components";
+import {
+  OptionSelectSetting,
+  SettingNotice,
+  TextInputSetting,
+} from "../setting-components";
 
 export const FishSettings = observer(
   ({ store }: { store: TTSPluginSettingsStore }) => {
@@ -132,18 +136,15 @@ const FishVoiceSelectComponent: React.FC<{
   }, [apiKey, store]);
 
   if (error) {
-    return (
-      <div>
-        <p style={{ color: "var(--text-error)" }}>{error}</p>
-      </div>
-    );
+    return <SettingNotice name="Voice" message={error} isError />;
   }
 
   if (!apiKey) {
     return (
-      <div>
-        <p>Enter your API key to load your Fish Audio voices.</p>
-      </div>
+      <SettingNotice
+        name="Voice"
+        message="Enter your API key to load your Fish Audio voices."
+      />
     );
   }
 

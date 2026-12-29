@@ -65,10 +65,8 @@ export const TTSSettingsTabComponent: React.FC<{
         />
       </SettingSection>
 
-      <SettingSection
-        title="Model Provider"
-        control={<ModelSwitcher store={store} />}
-      >
+      <SettingSection title="Model Provider">
+        <ModelSwitcher store={store} />
         <ProviderSettings store={store} />
       </SettingSection>
 
@@ -103,6 +101,7 @@ const AudioOptions: React.FC<{
       </div>
       <div className="setting-item-control">
         <select
+          className="dropdown"
           value={store.settings.chunkType}
           onChange={(e) =>
             store.updateSettings({
@@ -157,13 +156,23 @@ const ModelSwitcher: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
   return (
-    <OptionSelect
-      options={modelProviders.map((v) => ({ label: labels[v], value: v }))}
-      value={store.settings.modelProvider}
-      onChange={(v) =>
-        store.updateModelSpecificSettings(v as ModelProvider, {})
-      }
-    />
+    <div className="setting-item">
+      <div className="setting-item-info">
+        <div className="setting-item-name">Provider</div>
+        <div className="setting-item-description">
+          The text-to-speech service to use.
+        </div>
+      </div>
+      <div className="setting-item-control">
+        <OptionSelect
+          options={modelProviders.map((v) => ({ label: labels[v], value: v }))}
+          value={store.settings.modelProvider}
+          onChange={(v) =>
+            store.updateModelSpecificSettings(v as ModelProvider, {})
+          }
+        />
+      </div>
+    </div>
   );
 });
 
@@ -206,6 +215,7 @@ const PlayerDisplayMode: React.FC<{
       </div>
       <div className="setting-item-control">
         <select
+          className="dropdown"
           value={store.settings.showPlayerView}
           onChange={(e) => {
             const value = e.target.value;
@@ -230,8 +240,9 @@ const PlayerDisplayMode: React.FC<{
 const EditorActionButtonToggle: React.FC<{
   store: TTSPluginSettingsStore;
 }> = observer(({ store }) => {
+  const checked = store.settings.showEditorActionButton;
   return (
-    <div className="setting-item">
+    <div className="setting-item mod-toggle">
       <div className="setting-item-info">
         <div className="setting-item-name">Show Editor Action Button</div>
         <div className="setting-item-description">
@@ -239,16 +250,17 @@ const EditorActionButtonToggle: React.FC<{
         </div>
       </div>
       <div className="setting-item-control">
-        <div
-          className={`checkbox-container${store.settings.showEditorActionButton ? " is-enabled" : ""}`}
-          onClick={() =>
-            store.updateSettings({
-              showEditorActionButton: !store.settings.showEditorActionButton,
-            })
-          }
-        >
-          <input type="checkbox" tabIndex={0} />
-        </div>
+        <label className={`checkbox-container${checked ? " is-enabled" : ""}`}>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) =>
+              store.updateSettings({
+                showEditorActionButton: e.target.checked,
+              })
+            }
+          />
+        </label>
       </div>
     </div>
   );
@@ -418,6 +430,7 @@ const AudioExportDestinationComponent: React.FC<{
       </div>
       <div className="setting-item-control">
         <select
+          className="dropdown"
           value={store.settings.audioExportDestination}
           onChange={(e) => {
             const value = e.target.value;
@@ -530,8 +543,8 @@ const TestVoiceComponent: React.FC<{
   const canPlay = !!testText.trim();
 
   return (
-    <>
-      <div className="setting-item">
+    <div className="setting-item tts-settings-block">
+      <div className="tts-test-voice-header">
         <div className="setting-item-info">
           <div className="setting-item-name">Test Voice</div>
           <div className="setting-item-description">
@@ -542,28 +555,26 @@ const TestVoiceComponent: React.FC<{
           <button
             onClick={playSample}
             disabled={!canPlay && !isPlaying}
-            className="mod-cta"
+            className="mod-cta tts-test-voice-button"
           >
             {isLoading ? (
-              <Spinner style={{ marginRight: "0.5em" }} delay={250} />
+              <Spinner delay={250} />
+            ) : isPlaying ? (
+              <Pause size={16} />
             ) : (
-              <span style={{ marginRight: "0.5em" }}>
-                {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-              </span>
+              <Play size={16} />
             )}
-            {isPlaying ? "Stop" : "Play"}
+            <span>{isPlaying ? "Stop" : "Play"}</span>
           </button>
         </div>
       </div>
-      <div>
-        <textarea
-          className="tts-settings-textarea tts-test-voice-textarea"
-          rows={3}
-          value={testText}
-          onChange={onTextChange}
-          placeholder="Enter text to test..."
-        />
-      </div>
-    </>
+      <textarea
+        className="tts-settings-textarea tts-test-voice-textarea"
+        rows={4}
+        value={testText}
+        onChange={onTextChange}
+        placeholder="Enter text to test..."
+      />
+    </div>
   );
 });

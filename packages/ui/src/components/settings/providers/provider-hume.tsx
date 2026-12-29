@@ -138,24 +138,19 @@ const HumeVoiceComponent: React.FC<{
   // If error or no voices, show text input as fallback
   if (error || voices.length === 0) {
     return (
-      <>
-        {error && (
-          <div
-            className="setting-item-description tts-error-text"
-            style={{ marginBottom: "0.5rem" }}
-          >
-            {error}
-          </div>
-        )}
-        <TextInputSetting
-          name="Hume Voice ID"
-          description="No voices found. Enter your Hume Voice ID manually."
-          store={store}
-          provider="hume"
-          fieldName="hume_ttsVoice"
-          placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-        />
-      </>
+      <TextInputSetting
+        name="Hume Voice ID"
+        description={
+          <>
+            No voices found. Enter your Hume Voice ID manually.
+            {error && <div className="tts-error-text">{error}</div>}
+          </>
+        }
+        store={store}
+        provider="hume"
+        fieldName="hume_ttsVoice"
+        placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+      />
     );
   }
 

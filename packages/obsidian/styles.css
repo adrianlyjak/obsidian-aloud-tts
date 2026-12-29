@@ -357,10 +357,33 @@
 .tts-settings-textarea {
   width: 100%;
   margin-top: 12px;
+  box-sizing: border-box;
+  line-height: var(--line-height-normal, 1.5);
+  resize: vertical;
+}
+
+.tts-test-voice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+}
+
+.is-mobile .tts-test-voice-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-2);
+}
+
+.tts-test-voice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
 }
 
 .tts-test-voice-textarea {
-  min-height: 100px;
+  min-height: 112px;
 }
 
 .tts-settings-block {

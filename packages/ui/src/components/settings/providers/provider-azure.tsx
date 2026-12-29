@@ -2,7 +2,7 @@ import { observer } from "mobx-react-lite";
 import React from "react";
 import { TTSPluginSettingsStore } from "open-tts";
 import { ApiKeyComponent } from "../api-key-component";
-import { OptionSelectSetting } from "../setting-components";
+import { OptionSelectSetting, SettingNotice } from "../setting-components";
 import { listAzureVoices, AZURE_REGIONS, AZURE_OUTPUT_FORMATS } from "open-tts";
 
 export const AzureSettings = observer(
@@ -128,18 +128,15 @@ const AzureVoiceComponent: React.FC<{
   );
 
   if (error) {
-    return (
-      <div>
-        <p style={{ color: "var(--text-error)" }}>{error}</p>
-      </div>
-    );
+    return <SettingNotice name="Voice" message={error} isError />;
   }
 
   if (!apiKey || !region) {
     return (
-      <div>
-        <p>Enter your API key and select a region to load available voices.</p>
-      </div>
+      <SettingNotice
+        name="Voice"
+        message="Enter your API key and select a region to load available voices."
+      />
     );
   }
 
