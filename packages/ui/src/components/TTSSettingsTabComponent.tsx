@@ -508,7 +508,7 @@ const TestVoiceComponent: React.FC<{
   setActive: React.Dispatch<React.SetStateAction<boolean>>;
 }> = observer(({ store, player, isActive, setActive }) => {
   const isPlaying = player.activeText?.isPlaying && isActive;
-  const isLoading = player.activeText?.isLoading;
+  const isLoading = Boolean(player.activeText?.isLoading && isActive);
 
   const [testText, setTestText] = React.useState(
     "When the sunlight strikes raindrops in the air, they act as a prism and form a rainbow. The rainbow is a division of white light into many beautiful colors. These take the shape of a long round arch, with its path high above, and its two ends apparently beyond the horizon. There is , according to legend, a boiling pot of gold at one end. People look, but no one ever finds it.",

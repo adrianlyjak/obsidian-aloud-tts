@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
+import { runInAction } from "mobx";
 import React from "react";
 import { TTSSettingsTabComponent } from "./TTSSettingsTabComponent";
 import {
@@ -187,5 +188,24 @@ describe("TTSPluginSettingsTab", () => {
       ["gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini", false],
       ["gpt-realtime-2.1", "gpt-realtime-2.1", false],
     ]);
+  });
+
+  it("does not show a loading spinner on Test Voice while another note is loading", () => {
+    runInAction(() => {
+      (stores.audioStore as { activeText: unknown }).activeText = {
+        isPlaying: false,
+        isLoading: true,
+      };
+    });
+
+    render(
+      <TTSSettingsTabComponent
+        store={stores.settingsStore}
+        player={stores.audioStore}
+      />,
+    );
+
+    const playButton = screen.getByRole("button", { name: /play/i });
+    expect(playButton.textContent).not.toContain("Loading...");
   });
 });
