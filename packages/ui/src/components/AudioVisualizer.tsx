@@ -4,14 +4,16 @@ import { DecodedAudioData } from "open-tts";
 const BAR_COUNT = 6;
 const FFT_SIZE = 256;
 const MIN_SCALE = 0.16;
-const ENV_RANGE_DB = 26;
-const BAND_RANGE_DB = 24;
+const ENV_RANGE_DB = 25;
+const BAND_RANGE_DB = 22;
 const PRE_EMPHASIS_HZ = 340;
-const RISE_OMEGA = 32;
-const FALL_OMEGA = 18;
+const RISE_OMEGA = 44;
+const FALL_OMEGA = 24;
 
-// Squared normalized distance from center for a smooth Gaussian vocal arch.
-const BAR_DIST_SQ = [1.0, 0.36, 0.04, 0.04, 0.36, 1.0];
+// Tight diamond envelope: short tapered wings, expressive shoulders, tall center.
+const BAR_ENVELOPE = [0.38, 0.68, 1.04, 1.04, 0.68, 0.38];
+// Light center vocal anchor keeps consonants from carving a hollow middle.
+const BAR_BASE = [0.12, 0.22, 0.36, 0.36, 0.22, 0.12];
 
 // Center-out contiguous vocal formant bands (Hz) so tonality shapes the arch
 // in place without leaning left or breaking into disconnected spikes:
@@ -155,7 +157,6 @@ export function attachVisualizationToDom(
   const re = new Float32Array(FFT_SIZE);
   const im = new Float32Array(FFT_SIZE);
   const bandDb = new Float32Array(BAR_COUNT);
-  const tone = new Float32Array(BAR_COUNT);
   const rawLevel = new Float32Array(BAR_COUNT);
   const position = new Float32Array(BAR_COUNT).fill(MIN_SCALE);
   const velocity = new Float32Array(BAR_COUNT);
@@ -253,7 +254,7 @@ export function attachVisualizationToDom(
         0,
         (rmsDb - (envCeilDb - ENV_RANGE_DB)) / ENV_RANGE_DB,
       );
-      voice = Math.tanh(Math.pow(envLin, 1.15) * 1.85);
+      voice = Math.tanh(Math.pow(envLin, 1.2) * 1.85);
     }
 
     if (voice > 0) {
@@ -262,30 +263,19 @@ export function attachVisualizationToDom(
           0,
           (bandDb[b] - (bandCeilDb[b] - BAND_RANGE_DB)) / BAND_RANGE_DB,
         );
-        tone[b] = Math.tanh(Math.pow(bandLin, 1.25) * 1.6);
-      }
-      const warm = (tone[2] + tone[3]) * 0.5;
-      const bright = (tone[0] + tone[1] + tone[4] + tone[5]) * 0.25;
-      const brightness = bright / (warm + bright + 0.15);
-      // Warm vowels narrow into a focused peak; bright vowels/consonants widen the arch
-      const sigma = 0.52 + 0.28 * brightness;
-      const twoSigmaSq = 2 * sigma * sigma;
-      for (let b = 0; b < BAR_COUNT; b++) {
-        const arch = Math.exp(-BAR_DIST_SQ[b] / twoSigmaSq);
-        rawLevel[b] = Math.tanh(voice * arch * (0.48 + 0.82 * tone[b]) * 1.45);
+        const tone = Math.tanh(Math.pow(bandLin, 1.65) * 1.7);
+        const base = BAR_BASE[b];
+        rawLevel[b] = voice * (base + (1 - base) * tone) * BAR_ENVELOPE[b];
       }
     } else {
       rawLevel.fill(0);
     }
 
-    // Elastic neighbor coupling + critically damped spring for liquid, spike-free motion
+    // Light neighbor cohesion + responsive critically damped spring for crisp yet fluid motion
     for (let b = 0; b < BAR_COUNT; b++) {
-      const left = b > 0 ? rawLevel[b - 1] : rawLevel[b] * 0.35;
-      const right = b < BAR_COUNT - 1 ? rawLevel[b + 1] : rawLevel[b] * 0.35;
-      const coupled = Math.min(
-        1,
-        (0.72 * rawLevel[b] + 0.14 * left + 0.14 * right) * 1.06,
-      );
+      const left = b > 0 ? rawLevel[b - 1] : 0;
+      const right = b < BAR_COUNT - 1 ? rawLevel[b + 1] : 0;
+      const coupled = Math.min(1, 0.9 * rawLevel[b] + 0.05 * (left + right));
       const target = MIN_SCALE + (1 - MIN_SCALE) * coupled;
       const omega = target > position[b] ? RISE_OMEGA : FALL_OMEGA;
       const accel =
