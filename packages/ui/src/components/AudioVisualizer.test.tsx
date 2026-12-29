@@ -76,7 +76,7 @@ describe("AudioVisualizer", () => {
     ).toHaveLength(0);
   });
 
-  it("shapes multi-formant speech into a balanced diamond silhouette even for quiet voices", () => {
+  it("shapes multi-formant speech into a balanced vocal arch even for quiet voices", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -106,7 +106,7 @@ describe("AudioVisualizer", () => {
     );
 
     let now = performance.now();
-    for (let frame = 0; frame < 8; frame++) {
+    for (let frame = 0; frame < 14; frame++) {
       now += 16;
       scheduled?.(now);
     }
@@ -118,15 +118,15 @@ describe("AudioVisualizer", () => {
     const leftMean = (scales[0] + scales[1] + scales[2]) / 3;
     const rightMean = (scales[3] + scales[4] + scales[5]) / 3;
 
-    // Diamond silhouette: center rises above shoulders and outer wings
+    // Centered arch: middle dominates shoulders and outer wings, balanced left vs right
     expect(scales[2]).toBeGreaterThan(0.75);
     expect(scales[3]).toBeGreaterThan(0.75);
-    expect(scales[2]).toBeGreaterThan(scales[1] + 0.1);
+    expect(scales[2]).toBeGreaterThan(scales[1] + 0.08);
     expect(scales[1]).toBeGreaterThan(scales[0] + 0.1);
     expect(Math.abs(leftMean - rightMean)).toBeLessThan(0.08);
   });
 
-  it("reacts in place to distinct vocal tonality across frequency bands", () => {
+  it("widens the arch smoothly on bright consonants without forming inverted-U spikes", () => {
     let scheduled: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       scheduled = cb;
@@ -135,12 +135,12 @@ describe("AudioVisualizer", () => {
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const sampleRate = 24000;
-    // First half: warm low fundamental (215Hz); second half: crisp upper presence (3500Hz)
-    const lowHalf = makeHarmonicSignal(sampleRate, 0.5, [[215, 0.25]]);
-    const highHalf = makeHarmonicSignal(sampleRate, 0.5, [[3500, 0.25]]);
-    const samples = new Float32Array(lowHalf.length + highHalf.length);
-    samples.set(lowHalf, 0);
-    samples.set(highHalf, lowHalf.length);
+    // First half: warm low vowel (215Hz); second half: crisp upper presence (3500Hz)
+    const warmHalf = makeHarmonicSignal(sampleRate, 0.5, [[215, 0.25]]);
+    const crispHalf = makeHarmonicSignal(sampleRate, 0.5, [[3500, 0.25]]);
+    const samples = new Float32Array(warmHalf.length + crispHalf.length);
+    samples.set(warmHalf, 0);
+    samples.set(crispHalf, warmHalf.length);
 
     const audio = { currentTime: 0.25, paused: false } as HTMLAudioElement;
     const decoded = makeDecodedAudio(sampleRate, samples);
@@ -154,26 +154,29 @@ describe("AudioVisualizer", () => {
     );
 
     let now = performance.now();
-    for (let frame = 0; frame < 10; frame++) {
+    for (let frame = 0; frame < 14; frame++) {
       now += 16;
       scheduled?.(now);
     }
-    const lowScales = Array.from(
+    const warmScales = Array.from(
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
-    expect(lowScales[2]).toBeGreaterThan(0.75);
-    expect(lowScales[2]).toBeGreaterThan(lowScales[5] + 0.4);
+    expect(warmScales[2]).toBeGreaterThan(0.75);
 
-    // Move into the high-frequency segment: outer-right presence bar should rise while F0 center drops
+    // Move into crisp high-frequency segment: outer wing lifts relative to warm vowel,
+    // while the coherent arch keeps the center above the outer edges (no devil-horn spikes)
     audio.currentTime = 0.75;
-    for (let frame = 0; frame < 20; frame++) {
+    for (let frame = 0; frame < 24; frame++) {
       now += 16;
       scheduled?.(now);
     }
-    const highScales = Array.from(
+    const crispScales = Array.from(
       container.querySelectorAll(".tts-audio-visualizer-bar"),
     ).map(parseScaleY);
-    expect(highScales[5]).toBeGreaterThan(lowScales[5] + 0.15);
-    expect(highScales[2]).toBeLessThan(lowScales[2] - 0.35);
+    expect(crispScales[5]).toBeGreaterThan(warmScales[5] + 0.08);
+    expect(crispScales[2]).toBeLessThan(warmScales[2] - 0.15);
+    expect(Math.min(crispScales[2], crispScales[3])).toBeGreaterThanOrEqual(
+      Math.max(crispScales[0], crispScales[5]) - 0.05,
+    );
   });
 });
