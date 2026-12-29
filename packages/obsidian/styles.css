@@ -39,6 +39,10 @@
   align-items: center;
 }
 
+.tts-menu-backdrop {
+  opacity: 0.85;
+}
+
 .tts-toolbar-button.tts-toolbar-button-active {
   color: var(--interactive-accent);
 }
@@ -47,8 +51,9 @@
   color: var(--text-muted);
 }
 
-.tts-toolbar-button:hover {
-  color: var(--interactive-accent) !important;
+.clickable-icon.tts-toolbar-button:hover,
+.tts-toolbar-button:not(.tts-toolbar-button-active):hover {
+  color: var(--interactive-accent);
 }
 
 .tts-toolbar-player-item-margin-right {

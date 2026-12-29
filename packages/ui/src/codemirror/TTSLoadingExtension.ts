@@ -31,51 +31,6 @@ export class ObsidianLoadingWidgetFactory implements LoadingWidgetFactory {
   }
 }
 
-// Web widget factory for simple loading indicators
-export class WebLoadingWidgetFactory implements LoadingWidgetFactory {
-  createWidget(filename: string): HTMLElement {
-    const container = document.createElement("span");
-    container.className = "tts-loading-widget";
-    container.style.cssText = `
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--bg-secondary, #252526);
-      border: 1px solid var(--border-primary, #3e3e42);
-      border-radius: 4px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: var(--text-secondary, #969696);
-    `;
-
-    // Simple spinning icon
-    const spinner = document.createElement("span");
-    spinner.textContent = "⟳";
-    spinner.style.cssText = "animation: spin 1s linear infinite;";
-
-    const text = document.createElement("span");
-    text.textContent = `loading ${filename}`;
-
-    container.appendChild(spinner);
-    container.appendChild(text);
-
-    // Add CSS for spin animation if not present
-    if (!document.querySelector("#tts-loading-styles")) {
-      const style = document.createElement("style");
-      style.id = "tts-loading-styles";
-      style.textContent = `
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `;
-      document.head.appendChild(style);
-    }
-
-    return container;
-  }
-}
-
 class LoadingSpinnerWidget extends WidgetType {
   private element: HTMLElement | undefined;
 
