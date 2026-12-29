@@ -1,12 +1,12 @@
 ---
 name: design
-description: 'Design and verify Aloud UI across Obsidian themes, desktop, mobile, and web.'
+description: 'Design and verify Aloud UI across Obsidian themes, desktop, and mobile.'
 argument-hint: '[surface or change]'
 ---
 
 # Design
 
-Guide UI design, styling, and visual polish for Aloud across Obsidian desktop, Obsidian mobile/iOS, community themes, and `@open-tts/web`. The goal is calm, native Obsidian craft: minimal chrome, theme fidelity, clear state visibility, and zero layout breaks across interactive states.
+Guide UI design, styling, and visual polish for Aloud across Obsidian desktop, Obsidian mobile/iOS, and community themes. (Shared `open-tts/ui` components and the web harness live in `adrianlyjak/open-tts`.) The goal is calm, native Obsidian craft: minimal chrome, theme fidelity, clear state visibility, and zero layout breaks across interactive states.
 
 $ARGUMENTS
 

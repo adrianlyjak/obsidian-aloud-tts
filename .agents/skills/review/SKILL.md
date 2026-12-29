@@ -50,7 +50,7 @@ Before inspecting individual hunks, evaluate the shape of the change from the fi
 4. **Trace compatibility:** For settings, storage, Obsidian API, or transport changes, trace four real scenarios against the code:
    - Existing installs upgrading from the previous release's `data.json`.
    - `data.json` syncing across devices running mixed Obsidian versions, plugin versions, or operating systems (including per-device state such as keychains).
-   - Obsidian versions older than any newly used API (`minAppVersion`) and `@open-tts/web`.
+   - Obsidian versions older than any newly used API (`minAppVersion`) and declarative vs legacy settings tabs (`getSettingDefinitions()` vs `display()`).
    - Locked, unavailable, or failing optional host services (OS keychains, clipboard, WebKit audio/WebSocket limits).
    Also check every compatibility fallback in the diff: name the released writer or sync scenario that produces it, or mark it for removal.
 

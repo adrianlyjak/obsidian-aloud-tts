@@ -7,6 +7,7 @@ General guidance:
 - UI/tests: use Testing Library patterns; avoid relying on implementation details. Clean DOM state is handled in `__mocks__/test-setup.ts`.
 - Pre-PR review: read [REVIEW.md](REVIEW.md) and run the repo `review` skill (`.agents/skills/review/SKILL.md`) against your branch diff before opening a PR.
 - UI design and styling: read the repo `design` skill (`.agents/skills/design/SKILL.md`) before designing or changing UI components, CSS, settings, or animations, and verify desktop and mobile pixels with `local-qa`.
+- Releases and dependency updates: trigger `.github/workflows/update-open-tts.yml` with a published `open-tts` version to open a verified bump PR, and trigger `.github/workflows/version-bump.yml` (`patch`, `minor`, `major`, `rc`, `release`, or `specified`) to bump versions, tag, attest, and publish a GitHub Release.
 
 Detailed documentation index:
 - [overall-structure.md](architecture-docs/overall-structure.md) explains the high level design of the audio system, and its integration with Obsidian.
