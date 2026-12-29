@@ -3,13 +3,13 @@ import * as mobx from "mobx";
 import {
   App,
   Editor,
-  ItemView,
   MarkdownFileInfo,
   MarkdownView,
   Modal,
   Notice,
   Setting,
   TFile,
+  View,
   WorkspaceLeaf,
   loadPdfJs,
 } from "obsidian";
@@ -355,7 +355,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
 
   _syncActiveViewType = () => {
     this.activeViewType =
-      this.app.workspace.getActiveViewOfType(ItemView)?.getViewType() || null;
+      this.app.workspace.getActiveViewOfType(View)?.getViewType() || null;
   };
 
   destroy: () => void = () => {
@@ -435,7 +435,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   }
 
   private getActivePdfView(): PdfFileView | null {
-    const view = this.app.workspace.getActiveViewOfType(ItemView);
+    const view = this.app.workspace.getActiveViewOfType(View);
     return isPdfFileView(view) ? view : null;
   }
 
@@ -582,10 +582,11 @@ export function isObsidianBridgeSpecifics(
 function triggerBrowserDownload(bytes: ArrayBuffer, filename: string): void {
   const blob = new Blob([bytes], { type: "audio/mpeg" });
   const url = URL.createObjectURL(blob);
-  const anchor = createEl("a", { attr: { href: url, download: filename } });
-  activeDocument.body.appendChild(anchor);
+  const anchor = activeDocument.body.createEl("a", {
+    attr: { href: url, download: filename },
+  });
   anchor.click();
-  activeDocument.body.removeChild(anchor);
+  anchor.remove();
   // Defer revocation to give the browser time to start the download.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

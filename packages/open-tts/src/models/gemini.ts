@@ -389,7 +389,11 @@ function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
       },
       (error: unknown) => {
         signal.removeEventListener("abort", onAbort);
-        reject(error instanceof Error ? error : new Error(String(error)));
+        reject(
+          error instanceof Error || error instanceof DOMException
+            ? error
+            : new Error(String(error)),
+        );
       },
     );
   });

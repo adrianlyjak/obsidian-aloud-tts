@@ -23,7 +23,10 @@ export const CancellablePromise = {
     return CancellablePromise.from<T>(Promise.resolve<T>(value!));
   },
   reject(reason: unknown): CancellablePromise<unknown> {
-    const error = reason instanceof Error ? reason : new Error(String(reason));
+    const error =
+      reason instanceof Error || reason instanceof DOMException
+        ? reason
+        : new Error(String(reason));
     return CancellablePromise.from(Promise.reject(error));
   },
   cancelFn<T>(p: Promise<T>, cancel: () => void): CancellablePromise<T> {

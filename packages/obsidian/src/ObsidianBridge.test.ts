@@ -50,7 +50,7 @@ vi.mock("./components/ObsidianIsPlaying", () => ({
 
 vi.mock("obsidian", () => ({
   App: vi.fn(),
-  ItemView: vi.fn(),
+  View: vi.fn(),
   Notice: vi.fn(),
   MarkdownView: vi.fn(),
   FileView: class MockFileView {

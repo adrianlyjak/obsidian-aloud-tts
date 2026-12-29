@@ -1,6 +1,6 @@
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- 'packages/*.ts' 'packages/*.tsx' 'packages/**/*.ts' 'packages/**/*.tsx')
-if [ -n "$staged" ]; then
-  pnpm exec prettier --check $staged
-  pnpm exec eslint $staged
-fi
+staged_check() {
+  git diff --cached --name-only -z --diff-filter=ACMR -- 'packages/*.ts' 'packages/*.tsx' 'packages/**/*.ts' 'packages/**/*.tsx' | xargs -0 -r pnpm exec "$@"
+}
+staged_check prettier --check
+staged_check eslint
 pnpm run typecheck

@@ -53,6 +53,15 @@ g.createDiv = (opts?: CreateElOpts) =>
 g.createSpan = (opts?: CreateElOpts) =>
   applyElOpts(document.createElement("span"), opts);
 
+if (!HTMLElement.prototype.createEl) {
+  (HTMLElement.prototype as unknown as Record<string, unknown>).createEl =
+    function (this: HTMLElement, tag: string, opts?: CreateElOpts) {
+      const el = applyElOpts(this.ownerDocument.createElement(tag), opts);
+      this.appendChild(el);
+      return el;
+    };
+}
+
 if (!HTMLElement.prototype.createDiv) {
   (HTMLElement.prototype as unknown as Record<string, unknown>).createDiv =
     function (this: HTMLElement, opts?: CreateElOpts) {

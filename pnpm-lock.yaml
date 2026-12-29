@@ -155,8 +155,8 @@ importers:
         specifier: ^1.2.7
         version: 1.2.7
       '@google/genai':
-        specifier: ^3.12.0
-        version: 3.12.0
+        specifier: ^1.45.0
+        version: 1.52.0
       idb:
         specifier: ^8.0.0
         version: 8.0.0
@@ -819,9 +819,9 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
-  '@google/genai@3.12.0':
-    resolution: {integrity: sha512-q3R6b2ROsL2NBT+JJkYwGdLPgrdozU9JX7qZXBfjwKWX6M6+zLI7P37etxrbR9EIHOo9UR0+kVyrIrPUq/virg==}
-    engines: {node: '>=22.0.0'}
+  '@google/genai@1.52.0':
+    resolution: {integrity: sha512-gwSvbpiN/17O9TbsqSsE/OzZcpv5Fo4RQjdngGgogtuB9RsyJ8ZHhX5KjHj1bp5N9snN2eK8LDGXSaWW2hof8Q==}
+    engines: {node: '>=20.0.0'}
     peerDependencies:
       '@modelcontextprotocol/sdk': ^1.25.2
     peerDependenciesMeta:
@@ -4806,7 +4806,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@google/genai@3.12.0':
+  '@google/genai@1.52.0':
     dependencies:
       google-auth-library: 10.9.1
       p-retry: 4.6.2

@@ -185,7 +185,9 @@ function collectRealtimeAudio(
   signal: AbortSignal,
 ): Promise<ArrayBuffer> {
   const toError = (reason: unknown): Error =>
-    reason instanceof Error ? reason : new Error(String(reason));
+    reason instanceof Error || reason instanceof DOMException
+      ? reason
+      : new Error(String(reason));
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(toError(signal.reason));

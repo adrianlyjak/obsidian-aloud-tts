@@ -63,13 +63,15 @@ export class TFile {
   name: string = "";
 }
 
-// Mock ItemView, MarkdownView and related interfaces
-export class ItemView {
+// Mock View, ItemView, MarkdownView and related interfaces
+export class View {
   containerEl: HTMLElement = document.createElement("div");
   getViewType(): string {
     return "";
   }
 }
+
+export class ItemView extends View {}
 
 export class MarkdownView extends ItemView {
   editor: Editor = new Editor();

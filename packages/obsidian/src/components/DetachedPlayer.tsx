@@ -116,9 +116,9 @@ export const DetachedPlayerView = observer(
         }
       };
 
-      activeDocument.addEventListener("mousedown", handleMouseDown);
-      return () =>
-        activeDocument.removeEventListener("mousedown", handleMouseDown);
+      const doc = buttonRef.current?.ownerDocument ?? activeDocument;
+      doc.addEventListener("mousedown", handleMouseDown);
+      return () => doc.removeEventListener("mousedown", handleMouseDown);
     }, [isMenuOpen]);
 
     if (!shouldShow) {

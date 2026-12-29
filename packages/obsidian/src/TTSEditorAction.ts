@@ -80,9 +80,11 @@ export class TTSEditorAction {
 
   private removeAllButtons(): void {
     this.closeMenu();
-    activeDocument
-      .querySelectorAll(`[${EDITOR_ACTION_ATTR}="1"]`)
-      .forEach((el) => el.remove());
+    this.plugin.app.workspace.iterateAllLeaves((leaf) => {
+      leaf.view.containerEl
+        .querySelectorAll(`[${EDITOR_ACTION_ATTR}="1"]`)
+        .forEach((el) => el.remove());
+    });
   }
 
   private addToLeaf(leaf: WorkspaceLeaf | null): void {
