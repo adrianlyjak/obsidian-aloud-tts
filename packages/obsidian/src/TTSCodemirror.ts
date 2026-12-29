@@ -9,6 +9,9 @@ import {
   destroyDOM,
   createLoadingSpinnerExtension,
   createTTSHighlightExtension,
+  createWordHighlightExtension,
+  createEmbedHighlightExtension,
+  isEmbedScrolledByHighlighter,
   ObsidianLoadingWidgetFactory,
   PlayerView,
 } from "@open-tts/ui";
@@ -161,11 +164,28 @@ export function TTSCodeMirror(
         if (!obsidianEditor) {
           return;
         }
+        // scrolling to the whole embed would fight scrolling to its sentence
+        const editorView = obsidian.activeEditor;
+        if (editorView && isEmbedScrolledByHighlighter(editorView, player)) {
+          return;
+        }
         const fromPos = obsidianEditor.offsetToPos(from);
         const toPos = obsidianEditor.offsetToPos(to);
         player.markProgrammaticScroll();
         obsidianEditor.scrollIntoView({ from: fromPos, to: toPos }, true);
       },
+    ),
+    createWordHighlightExtension(
+      player,
+      sink,
+      settings.settings,
+      () => obsidian.activeEditor,
+    ),
+    createEmbedHighlightExtension(
+      player,
+      sink,
+      settings.settings,
+      () => obsidian.activeEditor,
     ),
     showPanel.compute([editorEditorField, editorInfoField], (state) =>
       isNestedEditor(state) ? null : createPanel,
