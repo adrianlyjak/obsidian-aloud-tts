@@ -1,44 +1,106 @@
 ---
-title: Obsidian Aloud TTS
-description: Highlight and speak text from your Obsidian notes using lifelike AI voices.
+title: Aloud
+description: Read Obsidian notes and PDFs aloud with bring-your-own-key AI voices, live sentence highlighting, and local audio caching.
 template: splash
-hero:
-  tagline: Convert your Obsidian notes to audio with AI-powered text-to-speech
-  actions:
-    - text: Get Started
-      link: /obsidian-aloud-tts/getting-started/
-      icon: right-arrow
-      variant: primary
-    - text: View on GitHub
-      link: https://github.com/adrianlyjak/obsidian-aloud-tts
-      icon: external
-    - text: Support on Ko-fi
-      link: https://ko-fi.com/adrianlyjak
-      icon: heart
+editUrl: false
+prev: false
+next: false
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+<div class="aloud-landing not-content">
+	<section class="aloud-hero">
+		<div>
+			<p class="aloud-eyebrow"><span class="aloud-eyebrow-dot" aria-hidden="true"></span>Obsidian Plugin · Desktop &amp; Mobile</p>
+			<h1>Read your Obsidian notes aloud.</h1>
+			<p class="aloud-lead">Bring your own API key to stream notes, selections, and PDFs with live sentence highlighting, local audio caching, and native Obsidian controls.</p>
+			<div class="aloud-actions">
+				<a class="aloud-btn-primary" href="getting-started/">Get started →</a>
+				<a class="aloud-btn-secondary" href="configuration/">Providers &amp; setup</a>
+			</div>
+		</div>
 
-## Features
+		<figure class="aloud-plate" aria-label="Example Obsidian note with Aloud playback controls and active sentence highlighting">
+			<div class="aloud-plate-bar">
+				<span class="aloud-plate-file">Reading Notes / Field Acoustics.md</span>
+				<span class="aloud-plate-controls">
+					<span class="aloud-plate-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+					<span class="aloud-plate-speed">1.2×</span>
+					<span>0:14 / 2:48</span>
+				</span>
+			</div>
+			<div class="aloud-plate-body">
+				<p class="aloud-plate-title">Field Acoustics</p>
+				<p class="aloud-plate-text">
+					<span class="aloud-hl-before">Long notes are easier to revise when you hear the cadence out loud.</span>
+					{' '}
+					<span class="aloud-hl-now">Aloud streams each sentence directly from your chosen provider and follows along in the editor without jumping the scroll position.</span>
+					{' '}
+					<span class="aloud-hl-after">Cached audio replays locally on desktop and mobile so rereading a passage never pays for synthesis twice.</span>
+				</p>
+			</div>
+			<figcaption class="aloud-plate-foot">
+				<span>OpenAI · gpt-realtime-2.1-mini · alloy</span>
+				<span>Cached locally</span>
+			</figcaption>
+		</figure>
+	</section>
 
-<CardGrid stagger>
-	<Card title="Multiple TTS Providers" icon="star">
-		Support for OpenAI, Google Gemini, Hume AI, and custom OpenAI-compatible endpoints.
-	</Card>
-	<Card title="Visual Feedback" icon="magnifier">
-		Active sentence highlighting that follows audio playback in real-time.
-	</Card>
-	<Card title="Smart Caching" icon="setting">
-		Automatic audio caching to reduce API costs and improve performance.
-	</Card>
-	<Card title="Flexible Playback" icon="rocket">
-		Variable speed control, sentence navigation, and seamless audio streaming.
-	</Card>
-</CardGrid>
+	<section class="aloud-section">
+		<p class="aloud-section-label">What it does</p>
+		<div class="aloud-grid">
+			<div class="aloud-item">
+				<h2>Live highlighting across notes and PDFs</h2>
+				<p>Follows the active sentence in Live Preview, Reading View, and PDF views. Click any paragraph, selection, or clipboard snippet to start listening immediately.</p>
+			</div>
+			<div class="aloud-item">
+				<h2>Native desktop and phone controls</h2>
+				<p>Compact editor toolbar and status bar controls on desktop. Frosted floating orb and native bottom sheet on iOS and Android, inheriting your Obsidian theme variables.</p>
+			</div>
+			<div class="aloud-item">
+				<h2>Bring your own key, direct to provider</h2>
+				<p>No middleman proxy, no account, and no telemetry. API keys stay local in Obsidian and requests go straight to your configured TTS endpoint.</p>
+			</div>
+			<div class="aloud-item">
+				<h2>Local audio cache and MP3 export</h2>
+				<p>Stores generated clips in IndexedDB (per device) or your vault to cut repeat API spend, and exports any note or selection to a vault <code>.mp3</code> file.</p>
+			</div>
+		</div>
+	</section>
 
-## Quick Start
+	<section class="aloud-section">
+		<p class="aloud-section-label">Supported providers</p>
+		<div class="aloud-providers">
+			<a class="aloud-provider-link" href="configuration/#openai">OpenAI</a>
+			<a class="aloud-provider-link" href="configuration/#google-gemini">Google Gemini</a>
+			<a class="aloud-provider-link" href="configuration/#elevenlabs">ElevenLabs</a>
+			<a class="aloud-provider-link" href="configuration/#fish-audio">Fish Audio</a>
+			<a class="aloud-provider-link" href="configuration/#inworld">Inworld</a>
+			<a class="aloud-provider-link" href="configuration/#hume-ai">Hume AI</a>
+			<a class="aloud-provider-link" href="configuration/#azure-speech-services">Azure Speech</a>
+			<a class="aloud-provider-link" href="configuration/#minimax">MiniMax</a>
+			<a class="aloud-provider-link" href="configuration/#aws-polly">AWS Polly</a>
+			<a class="aloud-provider-link" href="configuration/#openai-compatible-api">OpenAI-Compatible</a>
+		</div>
+	</section>
 
-1. Install the plugin from Obsidian Community Plugins
-2. Add your API key from a supported TTS provider
-3. Select text and choose "Speak selection" from the command palette
-4. Enjoy lifelike audio of your notes!
+	<section class="aloud-section">
+		<p class="aloud-section-label">Quick start</p>
+		<ol class="aloud-steps">
+			<li>
+				<span class="aloud-step-num">01</span>
+				<span class="aloud-step-title">Install from Community Plugins</span>
+				<p class="aloud-step-desc">Open <strong>Settings → Community Plugins → Browse</strong>, search for <strong>Aloud</strong>, install, and enable.</p>
+			</li>
+			<li>
+				<span class="aloud-step-num">02</span>
+				<span class="aloud-step-title">Add one provider key</span>
+				<p class="aloud-step-desc">Pick a TTS provider in <strong>Settings → Aloud</strong> and paste your API key. Voices load automatically.</p>
+			</li>
+			<li>
+				<span class="aloud-step-num">03</span>
+				<span class="aloud-step-title">Listen anywhere in your vault</span>
+				<p class="aloud-step-desc">Click the note play button or run <code>Aloud: Play selection</code> from the Command Palette.</p>
+			</li>
+		</ol>
+	</section>
+</div>
