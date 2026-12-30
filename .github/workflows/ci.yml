@@ -22,9 +22,6 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Enable Corepack
-        run: corepack enable
-
       - name: Verify open-tts provenance and digest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -36,14 +33,16 @@ jobs:
       - name: Install dependencies and verify open-tts integrity
         run: |
           set -euo pipefail
-          pnpm install --frozen-lockfile --ignore-scripts
+          npm ci --ignore-scripts
+          npm --prefix docs ci --ignore-scripts
           bash .github/scripts/verify-open-tts.sh installed "$RUNNER_TEMP/open-tts.tgz" node_modules/open-tts
 
       - name: Audit, lint, test, and build
         run: |
-          pnpm audit
-          pnpm run lint
-          pnpm run format:check
-          pnpm run test
-          pnpm run build
-          pnpm run docs:build
+          npm audit
+          npm --prefix docs audit
+          npm run lint
+          npm run format:check
+          npm run test
+          npm run build
+          npm run docs:build

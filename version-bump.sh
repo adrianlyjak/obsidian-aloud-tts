@@ -15,7 +15,7 @@ commands
 fi
 
 node version-bump.mjs "$1" "${2:-}"
-git add package.json manifest.json versions.json
+git add package.json package-lock.json manifest.json versions.json
 VERSION="$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")"
 git commit -m "update version to $VERSION"
 git tag -a "$VERSION" -m "Version $VERSION"

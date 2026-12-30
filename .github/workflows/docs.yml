@@ -3,7 +3,7 @@ name: Deploy Docs to GitHub Pages
 on:
   push:
     branches: [ main ]
-    paths: [ 'docs/**', 'package.json', 'pnpm-lock.yaml', 'open-tts.sha256' ]
+    paths: [ 'docs/**' ]
   workflow_dispatch:
 
 permissions: {}
@@ -28,25 +28,12 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Verify open-tts provenance and digest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install and build docs
         run: |
           set -euo pipefail
-          URL=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).dependencies['open-tts']")
-          bash .github/scripts/verify-open-tts.sh download "$URL" "$RUNNER_TEMP/open-tts.tgz" --check-sha256 open-tts.sha256
-
-      - name: Install dependencies and verify open-tts integrity
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile --ignore-scripts
-          bash .github/scripts/verify-open-tts.sh installed "$RUNNER_TEMP/open-tts.tgz" node_modules/open-tts
-
-      - name: Build docs
-        run: pnpm docs:build
+          npm --prefix docs ci --ignore-scripts
+          npm --prefix docs audit
+          npm --prefix docs run build
 
       - name: Setup Pages
         uses: actions/configure-pages@1f0c5cde4bc74cd7e1254d0cb4de8d49e9068c7d # v4

@@ -1,8 +1,8 @@
 General guidance:
-- Tooling and package manager: use pnpm. Enable with `corepack enable`; install with `pnpm install`.
-- Linting and formatting: run `pnpm run lint` (eslint). Format with `pnpm run format` (prettier). CI and pre-commit use lint-staged to check `src/**/*.{ts,tsx}` with prettier --check and eslint.
-- Type checking and builds: `pnpm run typecheck` must pass; `pnpm run build` runs typecheck then bundles `main.js` via `esbuild.config.mjs`. For tandem local development against a sibling `../open-tts` checkout, run `pnpm run dev:local` or `OPEN_TTS_LOCAL=../open-tts pnpm test`.
-- Tests: run `pnpm run test` (vitest run). Tests use jsdom and extend `expect` with `@testing-library/jest-dom` via `__mocks__/test-setup.ts`. Prefer mocking only fetch/IO boundaries; keep tests small and typed. We want high coverage, fast tests, but balance with minimal tests and minimal mocking to make the tests easy to maintain.
+- Tooling and package manager: use npm (`npm ci` / `npm install`). Docs under `docs/` maintain their own `package-lock.json` (`npm --prefix docs ci`).
+- Linting and formatting: run `npm run lint` (eslint). Format with `npm run format:write` (prettier). Pre-commit checks staged `main.ts` and `src/**/*.{ts,tsx}` with prettier --check, eslint, and typecheck.
+- Type checking and builds: `npm run typecheck` must pass; `npm run build` runs typecheck then bundles `main.js` via `esbuild.config.mjs`. For tandem local development against a sibling `../open-tts` checkout, run `npm run dev:local` or `OPEN_TTS_LOCAL=../open-tts npm test`.
+- Tests: run `npm run test` (vitest run). Tests use jsdom and extend `expect` with `@testing-library/jest-dom` via `__mocks__/test-setup.ts`. Prefer mocking only fetch/IO boundaries; keep tests small and typed. We want high coverage, fast tests, but balance with minimal tests and minimal mocking to make the tests easy to maintain.
 - Code style: always type function arguments and return values; avoid `any`. Prefer descriptive names and early returns. Keep comments minimal and purposeful.
 - UI/tests: use Testing Library patterns; avoid relying on implementation details. Clean DOM state is handled in `__mocks__/test-setup.ts`.
 - Pre-PR review: read [REVIEW.md](REVIEW.md) and run the repo `review` skill (`.agents/skills/review/SKILL.md`) against your branch diff before opening a PR.
