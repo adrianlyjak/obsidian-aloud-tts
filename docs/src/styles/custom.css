@@ -1,7 +1,3 @@
-/* ==========================================================================
-   Aloud Docs — Calm Editorial Utility (Warm Paper Light / Obsidian Charcoal Dark)
-   ========================================================================== */
-
 :root {
 	--sl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 	--sl-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -14,7 +10,6 @@
 	--sl-sidebar-width: 16.5rem;
 }
 
-/* Light mode: warm alabaster paper, deep obsidian ink, restrained violet accent */
 :root[data-theme='light'] {
 	--sl-color-white: #18171d;
 	--sl-color-gray-1: #2a2832;
@@ -52,7 +47,6 @@
 	--aloud-shadow: 0 1px 2px rgba(24, 23, 29, 0.04), 0 12px 32px -12px rgba(24, 23, 29, 0.08);
 }
 
-/* Dark mode: warm obsidian charcoal, crisp alabaster ink, luminous muted violet */
 :root[data-theme='dark'] {
 	--sl-color-white: #f2f0ea;
 	--sl-color-gray-1: #dbd8d0;
@@ -90,7 +84,6 @@
 	--aloud-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), 0 18px 40px -16px rgba(0, 0, 0, 0.55);
 }
 
-/* Global typography & surface polish */
 html {
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
@@ -102,27 +95,25 @@ body {
 	font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
-/* Top header */
 header.header {
 	backdrop-filter: blur(10px);
 	-webkit-backdrop-filter: blur(10px);
 	border-bottom: 1px solid var(--sl-color-hairline);
 }
 
-.site-title {
+header.header .site-title {
 	gap: 0.6rem;
 	font-weight: 600;
 	letter-spacing: -0.025em;
 	font-size: 1.05rem;
-	color: var(--aloud-ink) !important;
+	color: var(--aloud-ink);
 }
 
-.site-title img {
+header.header .site-title img {
 	height: 1.45rem;
 	width: auto;
 }
 
-/* Sidebar refinement */
 nav.sidebar {
 	border-inline-end: 1px solid var(--sl-color-hairline);
 }
@@ -140,7 +131,6 @@ nav.sidebar {
 	font-weight: 600;
 }
 
-/* Headings & prose hierarchy */
 .sl-markdown-content h1,
 .sl-markdown-content h2,
 .sl-markdown-content h3,
@@ -195,16 +185,13 @@ h1#_top {
 	border-bottom: 1px solid var(--sl-color-hairline-light);
 }
 
-/* Keep screenshot images framed quietly */
 .sl-markdown-content img {
 	border-radius: 8px;
 	border: 1px solid var(--aloud-border);
 	box-shadow: var(--aloud-shadow);
 }
 
-/* ==========================================================================
-   Splash / Landing Page — Editorial, Direct, Zero SaaS Card Slop
-   ========================================================================== */
+/* Landing page */
 
 main:has(.aloud-landing) > .content-panel:first-child {
 	display: none;
@@ -254,20 +241,20 @@ main:has(.aloud-landing) .sl-container {
 	display: inline-block;
 }
 
-.aloud-hero h1 {
+.aloud-landing .aloud-hero h1 {
 	font-size: clamp(2.25rem, 4.2vw, 3.35rem);
 	line-height: 1.07;
 	letter-spacing: -0.035em;
 	font-weight: 700;
 	color: var(--aloud-ink);
-	margin: 0 0 1.15rem !important;
+	margin: 0 0 1.15rem;
 }
 
-.aloud-lead {
+.aloud-landing .aloud-lead {
 	font-size: clamp(1.02rem, 1.4vw, 1.14rem);
 	line-height: 1.6;
 	color: var(--aloud-muted);
-	margin: 0 0 1.75rem !important;
+	margin: 0 0 1.75rem;
 	max-width: 34rem;
 }
 
@@ -279,8 +266,8 @@ main:has(.aloud-landing) .sl-container {
 	margin: 0;
 }
 
-.aloud-btn-primary,
-.aloud-btn-secondary {
+.aloud-landing .aloud-btn-primary,
+.aloud-landing .aloud-btn-secondary {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.45rem;
@@ -288,38 +275,38 @@ main:has(.aloud-landing) .sl-container {
 	border-radius: 7px;
 	font-size: 0.92rem;
 	font-weight: 600;
-	text-decoration: none !important;
+	text-decoration: none;
 	line-height: 1.2;
 	transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 
-.aloud-btn-primary {
+.aloud-landing .aloud-btn-primary {
 	background-color: var(--aloud-accent);
-	color: var(--sl-color-text-invert) !important;
+	color: var(--sl-color-text-invert);
 	border: 1px solid transparent;
 }
 
-.aloud-btn-primary:hover {
+.aloud-landing .aloud-btn-primary:hover {
 	filter: brightness(1.06);
 }
 
-.aloud-btn-secondary {
+.aloud-landing .aloud-btn-secondary {
 	background-color: transparent;
-	color: var(--aloud-ink) !important;
+	color: var(--aloud-ink);
 	border: 1px solid var(--aloud-border-strong);
 }
 
-.aloud-btn-secondary:hover {
+.aloud-landing .aloud-btn-secondary:hover {
 	background-color: var(--aloud-surface-subtle);
 }
 
-/* Obsidian Note Live Preview Plate */
 .aloud-plate {
 	background: var(--aloud-surface);
 	border: 1px solid var(--aloud-border);
 	border-radius: 10px;
 	box-shadow: var(--aloud-shadow);
 	overflow: hidden;
+	margin: 0;
 }
 
 .aloud-plate-bar {
@@ -387,19 +374,19 @@ main:has(.aloud-landing) .sl-container {
 	padding: 1.4rem 1.5rem 1.55rem;
 }
 
-.aloud-plate-title {
+.aloud-landing .aloud-plate-title {
 	font-size: 1.12rem;
 	font-weight: 650;
 	letter-spacing: -0.02em;
 	color: var(--aloud-ink);
-	margin: 0 0 0.75rem !important;
+	margin: 0 0 0.75rem;
 }
 
-.aloud-plate-text {
+.aloud-landing .aloud-plate-text {
 	font-size: 0.94rem;
 	line-height: 1.72;
 	color: var(--aloud-ink);
-	margin: 0 !important;
+	margin: 0;
 }
 
 .aloud-hl-before,
@@ -431,19 +418,18 @@ main:has(.aloud-landing) .sl-container {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Hairline Capability Grid (Dieter Rams: quiet structure, zero SaaS cards) */
 .aloud-section {
 	padding-top: clamp(2.25rem, 4.5vw, 3.25rem);
 }
 
-.aloud-section-label {
+.aloud-landing .aloud-section-label {
 	font-family: var(--sl-font-mono);
 	font-size: 0.75rem;
 	font-weight: 500;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--aloud-muted);
-	margin: 0 0 1.25rem !important;
+	margin: 0 0 1.25rem;
 }
 
 .aloud-grid {
@@ -457,24 +443,23 @@ main:has(.aloud-landing) .sl-container {
 	border-top: 1px solid var(--aloud-border);
 }
 
-.aloud-item h2 {
-	font-size: 1.05rem !important;
-	font-weight: 600 !important;
+.aloud-landing .aloud-item h2 {
+	font-size: 1.05rem;
+	font-weight: 600;
 	letter-spacing: -0.015em;
-	margin: 0 0 0.45rem !important;
-	padding: 0 !important;
-	border: none !important;
+	margin: 0 0 0.45rem;
+	padding: 0;
+	border: none;
 	color: var(--aloud-ink);
 }
 
-.aloud-item p {
+.aloud-landing .aloud-item p {
 	font-size: 0.93rem;
 	line-height: 1.62;
 	color: var(--aloud-muted);
-	margin: 0 !important;
+	margin: 0;
 }
 
-/* Providers inline strip */
 .aloud-providers {
 	display: flex;
 	flex-wrap: wrap;
@@ -483,40 +468,39 @@ main:has(.aloud-landing) .sl-container {
 	border-top: 1px solid var(--aloud-border);
 }
 
-.aloud-provider-link {
+.aloud-landing .aloud-provider-link {
 	display: inline-flex;
 	align-items: center;
 	padding: 0.34rem 0.72rem;
 	border-radius: 6px;
 	border: 1px solid var(--aloud-border);
 	background: var(--aloud-surface);
-	color: var(--aloud-ink) !important;
+	color: var(--aloud-ink);
 	font-size: 0.85rem;
 	font-weight: 500;
-	text-decoration: none !important;
+	text-decoration: none;
 	transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
-.aloud-provider-link:hover {
+.aloud-landing .aloud-provider-link:hover {
 	border-color: var(--aloud-accent);
-	color: var(--sl-color-text-accent) !important;
+	color: var(--sl-color-text-accent);
 	background: var(--sl-color-accent-low);
 }
 
-/* Quick start 3-step horizontal hairline list */
-.aloud-steps {
+.aloud-landing .aloud-steps {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 1.5rem 2rem;
 	padding-top: 1.15rem;
 	border-top: 1px solid var(--aloud-border);
 	list-style: none;
-	margin: 0 !important;
-	padding-left: 0 !important;
+	margin: 0;
+	padding-left: 0;
 }
 
-.aloud-steps li {
-	margin: 0 !important;
+.aloud-landing .aloud-steps li {
+	margin: 0;
 }
 
 .aloud-step-num {
@@ -537,11 +521,11 @@ main:has(.aloud-landing) .sl-container {
 	margin-bottom: 0.3rem;
 }
 
-.aloud-step-desc {
+.aloud-landing .aloud-step-desc {
 	font-size: 0.89rem;
 	line-height: 1.58;
 	color: var(--aloud-muted);
-	margin: 0 !important;
+	margin: 0;
 }
 
 .aloud-landing code {
@@ -555,7 +539,6 @@ main:has(.aloud-landing) .sl-container {
 	white-space: nowrap;
 }
 
-/* Responsive phone & narrow desktop */
 @media (max-width: 56rem) {
 	.aloud-hero {
 		grid-template-columns: minmax(0, 1fr);
@@ -567,7 +550,7 @@ main:has(.aloud-landing) .sl-container {
 		gap: 1.35rem;
 	}
 
-	.aloud-steps {
+	.aloud-landing .aloud-steps {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1.25rem;
 	}
