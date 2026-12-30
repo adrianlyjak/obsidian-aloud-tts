@@ -18,7 +18,7 @@ Use this when:
 - Evidence matters: screenshots, videos, traces, console output, network requests, exact setup, and notes a reviewer can audit later.
 
 Do not use this when:
-- The task is to add or fix automated tests (`pnpm run test`).
+- The task is to add or fix automated tests (`npm run test`).
 - The task is only code review (`review`).
 - The task is production incident triage.
 
@@ -71,7 +71,7 @@ Prefer real provider requests when runtime environment variables or `test-plugin
 Use mocks only when the row is explicitly about local UI mechanics and a live provider would add noise, cost, or nondeterminism without changing the product judgment.
 
 Setup and execution:
-- Build the plugin with `pnpm run build` (or `OPEN_TTS_LOCAL=../open-tts node esbuild.config.mjs production` when testing tandem `open-tts` changes).
+- Build the plugin with `npm run build` (or `OPEN_TTS_LOCAL=../open-tts node esbuild.config.mjs production` when testing tandem `open-tts` changes).
 - Prefer an existing Obsidian vault named `test-plugin` (for example `~/Documents/test-plugin`). Never use the user's normal notes vault unless explicitly asked.
 - Copy `test-plugin` to a temporary vault directory under `~/.cache/runs/` when testing risky changes so `test-plugin` stays clean (keep mode `600` on any copied `data.json`, and never print secrets). Link `main.js`, `manifest.json`, and `styles.css` from the repo root into `.obsidian/plugins/aloud-tts/`.
 - On headless Linux (Xvfb + CDP + video):

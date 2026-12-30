@@ -28,9 +28,6 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Enable Corepack
-        run: corepack enable
-
       - name: Update open-tts tarball and verify
         id: update
         env:
@@ -55,17 +52,18 @@ jobs:
             fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
           '
 
-          pnpm install --ignore-scripts
+          npm install --ignore-scripts
+          npm --prefix docs ci --ignore-scripts
           bash .github/scripts/verify-open-tts.sh installed "$RUNNER_TEMP/open-tts.tgz" node_modules/open-tts
-          pnpm audit
-          pnpm run lint
-          pnpm run format:check
-          pnpm run test
-          pnpm run build
-          pnpm run docs:build
+          npm audit
+          npm run lint
+          npm run format:check
+          npm run test
+          npm run build
+          npm run docs:build
 
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          if git diff --quiet package.json pnpm-lock.yaml open-tts.sha256; then
+          if git diff --quiet package.json package-lock.json open-tts.sha256; then
             echo "Already on open-tts v${VER}; nothing to commit."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -79,7 +77,7 @@ jobs:
           name: open-tts-update
           path: |
             package.json
-            pnpm-lock.yaml
+            package-lock.json
             open-tts.sha256
           if-no-files-found: error
           retention-days: 1
@@ -116,11 +114,11 @@ jobs:
           fi
 
           cp _open_tts_update/package.json package.json
-          cp _open_tts_update/pnpm-lock.yaml pnpm-lock.yaml
+          cp _open_tts_update/package-lock.json package-lock.json
           cp _open_tts_update/open-tts.sha256 open-tts.sha256
           rm -rf _open_tts_update
 
-          if git diff --quiet package.json pnpm-lock.yaml open-tts.sha256; then
+          if git diff --quiet package.json package-lock.json open-tts.sha256; then
             echo "Already on open-tts v${VER}; nothing to commit."
             exit 0
           fi
@@ -129,7 +127,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add package.json pnpm-lock.yaml open-tts.sha256
+          git add package.json package-lock.json open-tts.sha256
           git commit -m "chore: update open-tts to v${VER}"
 
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"

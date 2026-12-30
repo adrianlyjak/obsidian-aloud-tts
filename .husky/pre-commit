@@ -1,6 +1,6 @@
 staged_check() {
-  git diff --cached --name-only -z --diff-filter=ACMR -- 'main.ts' 'src/*.ts' 'src/*.tsx' 'src/**/*.ts' 'src/**/*.tsx' | xargs -0 -r pnpm exec "$@"
+  git diff --cached --name-only -z --diff-filter=ACMR -- 'main.ts' 'src/*.ts' 'src/*.tsx' 'src/**/*.ts' 'src/**/*.tsx' | xargs -0 -r npx --no-install "$@"
 }
 staged_check prettier --check
 staged_check eslint
-pnpm run typecheck
+npm run typecheck

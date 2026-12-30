@@ -87,5 +87,5 @@ Otherwise, list numbered findings with:
 When `--fix` is requested:
 1. Apply only the `blocker`, `major`, and `cut` items you verified against the codebase.
 2. Re-check `git diff --stat` to confirm the diff got smaller, flatter, or stayed tightly bounded to real fixes.
-3. Run `pnpm lint && pnpm format:check && pnpm test && pnpm build`.
+3. Run `npm run lint && npm run format:check && npm run test && npm run build`.
 4. Report what changed, what was cut, and whether live `local-qa` is still needed.

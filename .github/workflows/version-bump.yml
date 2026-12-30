@@ -94,7 +94,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "New version: $VERSION"
 
-          git add package.json manifest.json versions.json
+          git add package.json package-lock.json manifest.json versions.json
           git commit -m "update version to $VERSION"
           git tag -a "$VERSION" -m "Version $VERSION"
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
