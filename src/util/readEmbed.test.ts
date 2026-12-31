@@ -70,23 +70,40 @@ describe("readEmbed", () => {
     });
   });
 
-  it("slices heading and block subpaths when resolved", async () => {
-    const content = "# Intro\nFirst.\n# Details\nSecond.\n# End\nLast.";
-    const start = content.indexOf("# Details");
-    const end = content.indexOf("# End");
+  it.each([
+    ["heading section", "Target#Details", "# Details\nSecond. ^key-block\n"],
+    ["block reference", "Target#^key-block", "Second. ^key-block"],
+    ["EOF heading with open end", "Target#End", "# End\nLast."],
+  ])("slices %s when resolved", async (_label, link, expected) => {
+    const content =
+      "# Intro\nFirst.\n# Details\nSecond. ^key-block\n# End\nLast.";
+    const detailsStart = content.indexOf("# Details");
+    const endStart = content.indexOf("# End");
+    const blockStart = content.indexOf("Second.");
+    const blockEnd = blockStart + "Second. ^key-block".length;
     const app = mockApp({
       Target: {
         extension: "md",
         content,
         cache: {
           subpaths: {
-            "#Details": { start: { offset: start }, end: { offset: end } },
+            "#Details": {
+              start: { offset: detailsStart },
+              end: { offset: endStart },
+            },
+            "#^key-block": {
+              start: { offset: blockStart },
+              end: { offset: blockEnd },
+            },
+            "#End": {
+              start: { offset: endStart },
+            },
           },
         },
       },
     });
-    expect(await readEmbed(app, "Target#Details", "Host.md")).toEqual({
-      text: "# Details\nSecond.\n",
+    expect(await readEmbed(app, link, "Host.md")).toEqual({
+      text: expected,
       path: "Target.md",
     });
     expect(await readEmbed(app, "Target#Missing", "Host.md")).toBeNull();

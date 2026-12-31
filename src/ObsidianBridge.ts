@@ -363,6 +363,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   };
 
   destroy: () => void = () => {
+    this._playRequestId += 1;
     this.app.workspace?.off("active-leaf-change", this._setFocusedEditor);
     this.app.workspace?.off("layout-change", this._onLayoutChange);
     this.app.workspace?.off("file-open", this._onFileOpen);
@@ -391,6 +392,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       new Notice("No text selected to speak");
       return;
     }
+    this._playRequestId += 1;
     this.isDetachedAudio = true;
     void this.audio
       .startPlayer({
@@ -553,7 +555,11 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       try {
         expandEmbeds(
           selection,
-          (link, fromPath) => readEmbed(this.app, link, fromPath ?? sourcePath),
+          (link, fromPath) =>
+            readEmbed(this.app, link, fromPath ?? sourcePath).catch((ex) => {
+              console.error("Couldn't read embedded note", ex);
+              return null;
+            }),
           sourcePath || undefined,
         )
           .catch((ex) => {
