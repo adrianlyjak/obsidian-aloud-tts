@@ -1,9 +1,9 @@
 const TEXT_BLOCKS =
   "p, li, h1, h2, h3, h4, h5, h6, tr, dt, dd, pre, .callout-title";
 
-/** Markdown that isn't shown as text: comments, embeds, link targets, block ids */
+/** Markdown that isn't shown as text: comments, math, embeds, link targets, block ids */
 const UNRENDERED =
-  /%%[\s\S]*?(?:%%|$(?![\s\S]))|!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)|\[\[[^\]|\n]*\||\]\([^)\n]*\)|\^[A-Za-z0-9-]+$/gm;
+  /%%[\s\S]*?(?:%%|$(?![\s\S]))|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|!\[\[[^\]\n]*\]\]|!\[[^\]\n]*\]\([^)\n]*\)|\[\[[^\]|\n]*\||\]\([^)\n]*\)|\^[A-Za-z0-9-]+$/gm;
 
 /** Quote marks, list numbers and checkboxes, and callout types before a line's text */
 const LINE_MARKERS =

@@ -82,7 +82,8 @@ describe("visibleTextOffset", () => {
     {
       name: "text after an embed that contains the same words",
       source: "> Title\n> ![[Snippet]]\n>\n> Summary\n>\n> Summary",
-      html: `<p data-y="-90">Title <span class="internal-embed"><p>Summary</p></span></p>
+      html: `<p data-y="-120">Title</p>
+        <div class="internal-embed"><p data-y="-90">Summary</p></div>
         <p data-y="10">Summary</p><p data-y="50">Summary</p>`,
       line: "> Summary",
     },
@@ -101,6 +102,14 @@ describe("visibleTextOffset", () => {
       line: "> So $x^2$ is even.",
     },
     {
+      name: "a paragraph starting with inline math",
+      source: "> [!info] Title\n> First.\n>\n> $x^2$ is even.",
+      html: `<div class="callout-title" data-y="-200">Title</div>
+        <p data-y="-90">First.</p>
+        <p data-y="10"><span class="math"></span> is even.</p>`,
+      line: "> $x^2$ is even.",
+    },
+    {
       name: "nothing when all the text is above the top",
       source: "Gone",
       html: `<p data-y="-90">Gone</p>`,
@@ -108,6 +117,17 @@ describe("visibleTextOffset", () => {
     },
   ])("finds $name", ({ source, html, line }) => {
     expect(startingLine(html, source)).toBe(line);
+  });
+
+  it("picks the first matching line after an embed instead of a later duplicate", () => {
+    const source = "> Title\n> ![[Snippet]]\n>\n> Summary\n>\n> Summary";
+    const html = `<p data-y="-120">Title</p>
+      <div class="internal-embed"><p data-y="-90">Summary</p></div>
+      <p data-y="10">Summary</p><p data-y="50">Summary</p>`;
+    const root = new DOMParser().parseFromString(html, "text/html").body;
+    expect(visibleTextOffset(root, 0, source)).toBe(
+      source.indexOf("> Summary"),
+    );
   });
 });
 
