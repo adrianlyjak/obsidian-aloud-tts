@@ -17,12 +17,11 @@ const NEW_BLOCK = /^[\s>]*(?:$|[-*+]\s|\d+[.)]\s|#|\|)/;
  * over the top of the note, and slide it away while scrolling.
  */
 export function visibleTop(viewEl: HTMLElement, contentEl: Element): number {
-  const content = contentEl.getBoundingClientRect();
-  const headerBottom =
-    viewEl.querySelector(".view-header")?.getBoundingClientRect().bottom ?? 0;
-  // stacked tabs turn the header into a full-height strip beside the note
-  const isAcrossTop = headerBottom < content.top + content.height / 2;
-  return isAcrossTop ? Math.max(content.top, headerBottom) : content.top;
+  const header = viewEl.querySelector(".view-header");
+  return Math.max(
+    contentEl.getBoundingClientRect().top,
+    header?.getBoundingClientRect().bottom ?? 0,
+  );
 }
 
 /**

@@ -112,21 +112,13 @@ describe("visibleTextOffset", () => {
 });
 
 describe("visibleTop", () => {
-  function topWith(headerBottom: number): number {
+  it("skips the part of the note under a phone's header", () => {
     const view = document.createElement("div");
     const header = view.appendChild(document.createElement("div"));
     header.className = "view-header";
     const note = view.appendChild(document.createElement("div"));
-    header.getBoundingClientRect = () => new DOMRect(0, 0, 100, headerBottom);
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 100, 90);
     note.getBoundingClientRect = () => new DOMRect(0, 40, 100, 800);
-    return visibleTop(view, note);
-  }
-
-  it("skips the part of the note under a phone's header", () => {
-    expect(topWith(90)).toBe(90);
-  });
-
-  it("ignores the full-height header of stacked tabs", () => {
-    expect(topWith(840)).toBe(40);
+    expect(visibleTop(view, note)).toBe(90);
   });
 });
