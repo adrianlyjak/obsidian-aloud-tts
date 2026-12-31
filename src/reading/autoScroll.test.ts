@@ -4,34 +4,51 @@ import { EditorView } from "@codemirror/view";
 import { autoScrollChunkIntoView, computeAutoScrollTop } from "./autoScroll";
 
 describe("computeAutoScrollTop", () => {
-  // Readable band: top=100, bottom=700 (height=600, midpoint=400, targetY=172)
+  // Readable band: top=100, bottom=700 (height=600, midpoint=400, minTopY=108)
   const band = { top: 100, bottom: 700 };
 
   it.each([
     ["near top of screen", { top: 120, bottom: 160 }, 500, null],
     ["middle of top half", { top: 250, bottom: 320 }, 500, null],
     ["ending just above midpoint", { top: 340, bottom: 390 }, 500, null],
+    ["centered on midpoint", { top: 360, bottom: 440 }, 500, null],
     [
-      "starting in top half and staying inside bottom margin",
+      "center just past midpoint nudges gently back to midpoint",
       { top: 390, bottom: 480 },
       500,
-      null,
+      535,
     ],
-    ["above top edge (clipped offscreen)", { top: 60, bottom: 130 }, 500, 388],
-    ["far above viewport", { top: -300, bottom: -240 }, 500, 28],
-    ["starting in bottom half", { top: 430, bottom: 490 }, 500, 758],
-    ["below bottom edge (offscreen)", { top: 820, bottom: 880 }, 500, 1148],
+    ["above top edge (clipped offscreen)", { top: 60, bottom: 130 }, 500, 195],
+    ["far above viewport", { top: -300, bottom: -240 }, 1000, 330],
     [
-      "tall chunk that fits in band without clipping bottom",
+      "starting in bottom half centers on midpoint",
+      { top: 430, bottom: 490 },
+      500,
+      560,
+    ],
+    [
+      "below bottom edge (offscreen) centers on midpoint",
+      { top: 820, bottom: 880 },
+      500,
+      950,
+    ],
+    [
+      "tall chunk that fits in band centers cleanly without clipping",
       { top: 172, bottom: 720 },
       500,
-      528,
+      546,
     ],
     [
-      "oversized chunk taller than band anchored near top margin",
+      "oversized chunk taller than band keeps top inside viewport",
       { top: 380, bottom: 1100 },
       500,
       772,
+    ],
+    [
+      "already anchored oversized chunk does not oscillate",
+      { top: 108, bottom: 828 },
+      500,
+      null,
     ],
     ["clamped to 0 near top of document", { top: 20, bottom: 60 }, 50, 0],
     [
@@ -141,8 +158,8 @@ describe("autoScrollChunkIntoView", () => {
 
   it("accounts for header and mobile navbar and keeps the programmatic guard alive across long smooth scrolls", () => {
     vi.useFakeTimers();
-    // Band: top=80 (header), bottom=740 (navbar), height=660, targetY=80+72=152
-    // Chunk starts at 520 (below midpoint 410) -> targetTop = 500 + (520 - 152) = 868
+    // Band: top=80 (header), bottom=740 (navbar), height=660, midpoint=410
+    // Chunk 520..580 (height 60) -> targetTopY = 410 - 30 = 380 -> 500 + (520 - 380) = 640
     const { view, scrollTo } = createMockView({
       startTop: 520,
       endBottom: 580,
@@ -153,7 +170,7 @@ describe("autoScrollChunkIntoView", () => {
 
     autoScrollChunkIntoView(view, 0, 15, mark);
     expect(scrollTo).toHaveBeenCalledWith({
-      top: 868,
+      top: 640,
       behavior: "smooth",
     });
     expect(mark).toHaveBeenCalledTimes(1);
@@ -174,7 +191,7 @@ describe("autoScrollChunkIntoView", () => {
   });
 
   it("falls back to lineBlockAt when chunk is offscreen outside the rendered DOM", () => {
-    // Band: top=80, bottom=800, targetY=152; offscreen startTop=1100 -> 200 + (1100 - 152) = 1148
+    // Band: top=80, bottom=800, midpoint=440; chunk 1100..1160 (height 60) -> targetTopY=410 -> 200 + (1100 - 410) = 890
     const { view, scrollTo } = createMockView({
       startTop: 1100,
       endBottom: 1160,
@@ -185,7 +202,7 @@ describe("autoScrollChunkIntoView", () => {
 
     autoScrollChunkIntoView(view, 0, 32, mark);
     expect(scrollTo).toHaveBeenCalledWith({
-      top: 1148,
+      top: 890,
       behavior: "smooth",
     });
     view.destroy();

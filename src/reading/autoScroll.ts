@@ -11,8 +11,6 @@ export interface ChunkBounds {
 }
 
 const EDGE_MARGIN_PX = 8;
-const MAX_TARGET_OFFSET_PX = 72;
-const TARGET_TOP_RATIO = 0.16;
 const SMOOTH_START_GUARD_MS = 500;
 const SMOOTH_IDLE_GUARD_MS = 250;
 
@@ -21,10 +19,10 @@ const activeSmoothCleanups = new WeakMap<HTMLElement, () => void>();
 /**
  * Pure scroll target calculation for autoscroll.
  *
- * Returns null when the active chunk already sits comfortably in the top half
- * of the readable viewport (no scroll needed). When the chunk is off screen or
- * in the bottom half, returns the clamped scrollTop that places the chunk near
- * the upper reading band without clipping tall chunks below the bottom edge.
+ * Returns null when the active chunk already sits in the top half of the
+ * readable viewport without clipping. Otherwise returns the clamped scrollTop
+ * that centers the chunk on the viewport midpoint while keeping the top of
+ * oversized chunks inside the viewport.
  */
 export function computeAutoScrollTop(
   band: ReadableBand,
@@ -37,26 +35,21 @@ export function computeAutoScrollTop(
     return null;
   }
   const midpoint = band.top + height / 2;
+  const chunkHeight = Math.max(0, chunk.bottom - chunk.top);
+  const chunkCenter = chunk.top + chunkHeight / 2;
   const inTopHalf =
     chunk.top >= band.top + EDGE_MARGIN_PX &&
-    chunk.top <= midpoint &&
+    chunkCenter <= midpoint &&
     chunk.bottom <= band.bottom - EDGE_MARGIN_PX;
 
   if (inTopHalf) {
     return null;
   }
 
-  const chunkHeight = Math.max(0, chunk.bottom - chunk.top);
-  const preferredOffset = Math.min(
-    MAX_TARGET_OFFSET_PX,
-    height * TARGET_TOP_RATIO,
+  const targetY = Math.max(
+    band.top + EDGE_MARGIN_PX,
+    midpoint - chunkHeight / 2,
   );
-  const maxOffsetForFit = height - chunkHeight - EDGE_MARGIN_PX;
-  const targetOffset = Math.max(
-    EDGE_MARGIN_PX,
-    Math.min(preferredOffset, maxOffsetForFit),
-  );
-  const targetY = band.top + targetOffset;
   const rawTarget = currentScrollTop + (chunk.top - targetY);
   const clamped = Math.max(0, Math.min(Math.max(0, maxScrollTop), rawTarget));
 
