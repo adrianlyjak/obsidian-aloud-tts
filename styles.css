@@ -619,9 +619,39 @@ details[open] .tts-error-details {
   color: var(--text-muted);
 }
 
-.tts-menu-slider {
+/*
+ * Restates the parts of Obsidian's slider that place the thumb on the track,
+ * because themes and plugins that style every range input otherwise leave the
+ * thumb hanging below it, or draw a second track inside.
+ */
+.tts-menu-speed input[type="range"].tts-menu-slider {
   flex: 1;
+  width: auto;
   min-width: 0;
+  height: var(--slider-track-height, 4px);
+  padding: 0;
+  border: none;
+  background-color: var(
+    --slider-track-background,
+    var(--background-modifier-border)
+  );
+}
+
+.tts-menu-speed
+  input[type="range"].tts-menu-slider::-webkit-slider-runnable-track {
+  height: auto;
+  margin: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.tts-menu-speed input[type="range"].tts-menu-slider::-webkit-slider-thumb {
+  top: 0;
+  width: var(--slider-thumb-width, 18px);
+  height: var(--slider-thumb-height, 18px);
+  margin: 0;
+  border-width: var(--slider-thumb-border-width, 0);
 }
 
 .tts-menu-speed-value {
