@@ -123,6 +123,11 @@ export class TTSSettingTab extends PluginSettingTab {
           await this.settings.updateSettings({ chunkType: value });
         }
         break;
+      case "commentHandling":
+        if (value === "read" || value === "skip") {
+          await this.settings.updateSettings({ commentHandling: value });
+        }
+        break;
     }
   }
 
@@ -291,6 +296,19 @@ export class TTSSettingTab extends PluginSettingTab {
               options: {
                 sentence: "Sentence",
                 paragraph: "Paragraph",
+              },
+            },
+          },
+          {
+            name: "Comments",
+            desc: 'Read %% comments %% aloud with a "comment:" prefix, or skip them as reading view does.',
+            aliases: ["obsidian comments", "skip comments"],
+            control: {
+              type: "dropdown",
+              key: "commentHandling",
+              options: {
+                read: "Read aloud",
+                skip: "Skip",
               },
             },
           },

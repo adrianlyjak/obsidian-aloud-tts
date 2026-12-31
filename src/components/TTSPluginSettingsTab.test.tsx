@@ -42,6 +42,7 @@ describe("TTSSettingTab", () => {
       "Audio folder",
       "Document audio destination",
       "Text chunking",
+      "Comments",
     ]);
   });
 
@@ -75,6 +76,10 @@ describe("TTSSettingTab", () => {
 
     await tab.setControlValue("chunkType", "paragraph");
     expect(settings.settings.chunkType).toBe("paragraph");
+
+    expect(tab.getControlValue("commentHandling")).toBe("read");
+    await tab.setControlValue("commentHandling", "skip");
+    expect(settings.settings.commentHandling).toBe("skip");
   });
 
   it("resumes playback on hide when playback was active on open", async () => {
