@@ -1,5 +1,4 @@
 import { Editor } from "obsidian";
-import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { visibleTextOffset, visibleTop } from "./visibleText";
 
@@ -48,17 +47,6 @@ export function offscreenCursorStart(editor: Editor): number | null {
       break;
     }
     block = cm.lineBlockAt(block.to + 1);
-  }
-  if (
-    doc.lineAt(block.from).to === block.to &&
-    block.height > cm.defaultLineHeight * 1.5
-  ) {
-    const contentRect = cm.contentDOM.getBoundingClientRect();
-    const pos = cm.posAtCoords({ x: contentRect.left + 8, y: top + 1 }, false);
-    if (pos > block.from && pos <= block.to) {
-      return cm.moveToLineBoundary(EditorSelection.cursor(pos), false, true)
-        .head;
-    }
   }
   return block.from;
 }
