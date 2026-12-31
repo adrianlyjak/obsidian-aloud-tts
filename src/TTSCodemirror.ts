@@ -13,6 +13,7 @@ import {
   PlayerView,
 } from "open-tts/ui";
 import { ObsidianBridge } from "./ObsidianBridge";
+import { autoScrollChunkIntoView } from "./reading/autoScroll";
 import { ObsidianTooltipProvider } from "./util/ObsidianTooltipService";
 
 type SinkWithElement = AudioSink & { audioElement?: HTMLAudioElement };
@@ -156,6 +157,13 @@ export function TTSCodeMirror(
       settings.settings,
       obsidianTheme,
       ({ from, to }) => {
+        const activeCm = obsidian.activeEditor;
+        if (activeCm) {
+          autoScrollChunkIntoView(activeCm, from, to, () =>
+            player.markProgrammaticScroll(),
+          );
+          return;
+        }
         const obsidianEditor = obsidian.activeObsidianEditor;
         if (!obsidianEditor) {
           return;
@@ -163,7 +171,7 @@ export function TTSCodeMirror(
         const fromPos = obsidianEditor.offsetToPos(from);
         const toPos = obsidianEditor.offsetToPos(to);
         player.markProgrammaticScroll();
-        obsidianEditor.scrollIntoView({ from: fromPos, to: toPos }, true);
+        obsidianEditor.scrollIntoView({ from: fromPos, to: toPos }, false);
       },
     ),
     showPanel.compute([editorEditorField, editorInfoField], (state) =>
