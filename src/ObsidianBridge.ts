@@ -20,6 +20,7 @@ import { AudioStore } from "open-tts";
 import { hashString } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
 import { TTSEditorBridge } from "open-tts/ui";
+import { offscreenCursorStart } from "./reading/editorPosition";
 
 export interface ObsidianBridgeSpecifics {
   activeObsidianEditor: Editor | undefined;
@@ -525,7 +526,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   ) {
     this._setActiveEditor();
     const player: AudioStore = this.audio;
-    const from = editor.getCursor("from");
+    let from = editor.getCursor("from");
     let to = editor.getCursor("to");
     let isTooShort = false;
     if (extendShort) {
@@ -533,6 +534,13 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       isTooShort = !text.trim().match(/\s+/);
     }
     if ((from.ch === to.ch && from.line === to.line) || isTooShort) {
+      // Reading on a phone or tablet scrolls away from the cursor, which may
+      // never have been placed, so start from what's on screen instead
+      const visible =
+        this.isMobile() && !isTooShort ? offscreenCursorStart(editor) : null;
+      if (visible !== null) {
+        from = editor.offsetToPos(visible);
+      }
       to = {
         line: editor.lastLine(),
         ch: editor.getLine(editor.lastLine()).length,
