@@ -13,15 +13,56 @@ const LINE_MARKERS =
 const NEW_BLOCK = /^[\s>]*(?:$|[-*+]\s|\d+[.)]\s|#|\|)/;
 
 /**
- * Where a view's readable area starts on screen. Phones draw the view header
- * over the top of the note, and slide it away while scrolling.
+ * Where a view's readable area starts on screen. Phones draw the status bar and
+ * the view header over the top of the note, and slide the header away while
+ * scrolling.
  */
 export function visibleTop(viewEl: HTMLElement, contentEl: Element): number {
   const header = viewEl.querySelector(".view-header");
+  const statusBar = parseFloat(
+    getComputedStyle(viewEl).getPropertyValue("--safe-area-inset-top"),
+  );
   return Math.max(
     contentEl.getBoundingClientRect().top,
     header?.getBoundingClientRect().bottom ?? 0,
+    statusBar || 0,
   );
+}
+
+/**
+ * How far down the screen to look for a paragraph to start from. Past the top
+ * third, the paragraph cut off at the top is the one being read.
+ */
+export function startLimit(top: number, contentEl: Element): number {
+  return top + (contentEl.getBoundingClientRect().bottom - top) / 3;
+}
+
+/**
+ * Offset in `source` of the first paragraph in `root` that begins between
+ * `top` and `limit`, or null if none does. See `visibleTextOffset`.
+ */
+export function startingTextOffset(
+  root: HTMLElement,
+  top: number,
+  limit: number,
+  source: string,
+): number | null {
+  const texts = textNodes(root);
+  const seen = new Set<Element>();
+  for (const node of texts) {
+    const block = embedOf(node, root) ?? blockOf(node, root);
+    if (seen.has(block)) {
+      continue;
+    }
+    seen.add(block);
+    const rect = textRect(node);
+    if (rect.height > 0 && rect.top >= top - 1) {
+      return rect.top <= limit
+        ? sourceOffsetOf(node, texts, root, source)
+        : null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -37,11 +78,21 @@ export function visibleTextOffset(
   source: string,
 ): number | null {
   const texts = textNodes(root);
-  const visible = texts.find((node) => isBelow(node, top));
-  if (!visible) {
-    return null;
-  }
-  const embed = embedOf(visible, root);
+  const visible = texts.find((node) => {
+    const rect = textRect(node);
+    return rect.height > 0 && rect.bottom > top + 1;
+  });
+  return visible ? sourceOffsetOf(visible, texts, root, source) : null;
+}
+
+/** Offset in `source` of the paragraph or embed that shows `node` */
+function sourceOffsetOf(
+  node: Text,
+  texts: Text[],
+  root: HTMLElement,
+  source: string,
+): number {
+  const embed = embedOf(node, root);
   if (embed) {
     const embeds = Array.from(root.querySelectorAll(".internal-embed")).filter(
       (el) => !el.parentElement?.closest(".internal-embed"),
@@ -51,11 +102,11 @@ export function visibleTextOffset(
   }
 
   const blocks = new Map<Element, string>();
-  for (const node of texts.filter((text) => !embedOf(text, root))) {
-    const block = blockOf(node, root);
-    blocks.set(block, (blocks.get(block) ?? "") + wordChars(node.data));
+  for (const other of texts.filter((text) => !embedOf(text, root))) {
+    const block = blockOf(other, root);
+    blocks.set(block, (blocks.get(block) ?? "") + wordChars(other.data));
   }
-  const wanted = blockOf(visible, root);
+  const wanted = blockOf(node, root);
   const text = blocks.get(wanted) ?? "";
   let copiesBefore = 0;
   for (const [block, blockText] of blocks) {
@@ -139,11 +190,10 @@ function textNodes(root: HTMLElement): Text[] {
   return nodes;
 }
 
-function isBelow(node: Text, top: number): boolean {
+function textRect(node: Text): DOMRect {
   const range = node.ownerDocument.createRange();
   range.selectNodeContents(node);
-  const rect = range.getBoundingClientRect();
-  return rect.height > 0 && rect.bottom > top + 1;
+  return range.getBoundingClientRect();
 }
 
 function blockOf(node: Text, root: HTMLElement): Element {

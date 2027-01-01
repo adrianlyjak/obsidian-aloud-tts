@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { visibleTextOffset, visibleTop } from "./visibleText";
+import {
+  startingTextOffset,
+  visibleTextOffset,
+  visibleTop,
+} from "./visibleText";
 
 // jsdom has no layout: each element's data-y stands in for where it's drawn
 const original = Object.getOwnPropertyDescriptor(
@@ -131,6 +135,36 @@ describe("visibleTextOffset", () => {
   });
 });
 
+describe("startingTextOffset", () => {
+  const source = "> First.\n>\n> Second.\n>\n> Third.";
+  it.each([
+    {
+      name: "skips a paragraph cut off at the top",
+      ys: [-10, 30, 60],
+      line: "> Second.",
+    },
+    {
+      name: "takes one that begins right at the top",
+      ys: [0, 30, 60],
+      line: "> First.",
+    },
+    {
+      name: "finds nothing when the next one begins too far down",
+      ys: [-10, 300, 400],
+      line: null,
+    },
+  ])("$name", ({ ys, line }) => {
+    const html = ["First.", "Second.", "Third."]
+      .map((text, i) => `<p data-y="${ys[i]}">${text}</p>`)
+      .join("");
+    const root = new DOMParser().parseFromString(html, "text/html").body;
+    const start = startingTextOffset(root, 0, 200, source);
+    expect(start === null ? null : source.slice(start).split("\n")[0]).toBe(
+      line,
+    );
+  });
+});
+
 describe("visibleTop", () => {
   it("skips the part of the note under a phone's header", () => {
     const view = document.createElement("div");
@@ -140,5 +174,16 @@ describe("visibleTop", () => {
     header.getBoundingClientRect = () => new DOMRect(0, 0, 100, 90);
     note.getBoundingClientRect = () => new DOMRect(0, 40, 100, 800);
     expect(visibleTop(view, note)).toBe(90);
+  });
+
+  it("skips the part under the status bar once the header slides away", () => {
+    const view = document.createElement("div");
+    view.style.setProperty("--safe-area-inset-top", "52px");
+    const header = view.appendChild(document.createElement("div"));
+    header.className = "view-header";
+    const note = view.appendChild(document.createElement("div"));
+    header.getBoundingClientRect = () => new DOMRect(0, -64, 100, 64);
+    note.getBoundingClientRect = () => new DOMRect(0, 0, 100, 800);
+    expect(visibleTop(view, note)).toBe(52);
   });
 });
