@@ -585,7 +585,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
     }
     const start = selected?.start ?? firstVisibleOffset(view);
     const end = selected?.end ?? source.length;
-    const text = source.slice(start, end);
+    const text = selected?.text ?? source.slice(start);
     if (!text.trim()) {
       new Notice("No text to speak");
       return;
