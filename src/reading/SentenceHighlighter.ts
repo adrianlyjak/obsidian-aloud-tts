@@ -108,7 +108,12 @@ export class SentenceHighlighter {
   private findSentence(within: Range, chunk: AudioTextChunk): Range | null {
     const last = this.previous;
     const isSameChunk = last?.chunk === chunk;
-    if (isSameChunk && last.sentence.toString() === last.text) {
+    if (
+      isSameChunk &&
+      last.sentence.toString() === last.text &&
+      // the same note can be open in two panes
+      within.commonAncestorContainer.contains(last.sentence.startContainer)
+    ) {
       return last.sentence;
     }
     const isAfterLast =

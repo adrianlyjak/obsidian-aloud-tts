@@ -405,9 +405,11 @@ describe("ObsidianBridge", () => {
       );
 
       // drawn by Obsidian, so it isn't in the source
-      sections[1].el.textContent = "Not in the source";
-      document.getSelection()?.selectAllChildren(sections[1].el);
-      bridge.playSelection();
+      for (const text of ["Not in the source", "=>"]) {
+        sections[1].el.textContent = text;
+        document.getSelection()?.selectAllChildren(sections[1].el);
+        bridge.playSelection();
+      }
       expect(startPlayer).toHaveBeenCalledTimes(2);
       containerEl.remove();
     });

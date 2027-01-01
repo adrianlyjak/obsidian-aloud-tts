@@ -575,7 +575,6 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
    * paragraph on screen to the end of the note.
    */
   private triggerReadingSelection(view: MarkdownView) {
-    this._setActiveEditor();
     const source = view.data;
     const selection = selectedText(view);
     const selected =
@@ -591,6 +590,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       new Notice("No text to speak");
       return;
     }
+    this._setActiveEditor();
     this.audio
       .startPlayer({
         text,

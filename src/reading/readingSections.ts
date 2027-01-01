@@ -153,7 +153,7 @@ export function selectedText(
   const container = preview(view).containerEl;
   const selection = container.ownerDocument.getSelection();
   const text = selection?.toString() ?? "";
-  if (!selection?.rangeCount || !isSpeakable(text)) {
+  if (!selection?.rangeCount || !text.trim()) {
     return null;
   }
   // not the anchor, which is the end of a selection dragged upward

@@ -105,6 +105,19 @@ describe("SentenceHighlighter", () => {
     await vi.waitFor(() => expect(highlighted()?.toString()).toBe("Two."));
   });
 
+  it("moves to another pane showing the same note", () => {
+    const left = note("One.");
+    const right = note("One.");
+    left.draw(0);
+    right.draw(0);
+    const spoken = left.chunk(0);
+    highlighter.show(left.view, spoken);
+    highlighter.show(right.view, spoken);
+    expect(right.elements[0].contains(highlighted()!.startContainer)).toBe(
+      true,
+    );
+  });
+
   it("scrolls to a sentence too far away to be drawn, then highlights it", async () => {
     player.autoScrollEnabled = true;
     const { view, draw, chunk } = note("One.", "Two.");
