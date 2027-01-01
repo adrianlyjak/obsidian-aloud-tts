@@ -707,3 +707,26 @@ body .tts-mobile-playback-button.mod-raised.has-error {
 .tts-mobile-playback-button .tts-audio-visualizer {
   height: 22px;
 }
+
+/* The spoken sentence in Reading View, matching the editor's */
+::highlight(tts-reading-sentence) {
+  background-color: rgba(var(--color-purple-rgb), 0.4);
+}
+
+/* The player at the top of Reading View, above the scrolling note */
+.markdown-reading-view:has(> .tts-reading-toolbar:not(:empty)) {
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown-reading-view
+  > .tts-reading-toolbar:not(:empty)
+  ~ .markdown-preview-view {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tts-reading-toolbar:not(:empty) {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--background-modifier-border);
+}

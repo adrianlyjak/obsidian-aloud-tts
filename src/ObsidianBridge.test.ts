@@ -340,6 +340,80 @@ describe("ObsidianBridge", () => {
       expect(destroy).toHaveBeenCalled();
     });
 
+    it("plays the selection in reading view, or else from the paragraph on screen", async () => {
+      const source = "Scrolled past.\n\nOn screen.\n\nLast.";
+      const containerEl = document.createElement("div");
+      const section = (text: string, top: number) => {
+        const el = containerEl.appendChild(document.createElement("p"));
+        el.textContent = text;
+        el.getBoundingClientRect = () => new DOMRect(0, top, 100, 50);
+        const offset = source.indexOf(text);
+        return {
+          el,
+          start: { line: 0, offset },
+          end: { line: 0, offset: offset + text.length },
+        };
+      };
+      const sections = [
+        section("Scrolled past.", -100),
+        section("On screen.", 10),
+        section("Last.", 70),
+      ];
+      containerEl.getBoundingClientRect = () => new DOMRect(0, 0, 100, 900);
+      document.body.appendChild(containerEl);
+      const view = {
+        data: source,
+        file: { path: "a.md", name: "a.md" },
+        editor: {},
+        containerEl,
+        getMode: () => "preview",
+        previewMode: { containerEl, renderer: { sections } },
+      };
+      const mockApp = {
+        workspace: {
+          on: vi.fn(),
+          off: vi.fn(),
+          getActiveViewOfType: (type: unknown) =>
+            type === MarkdownView ? view : null,
+        },
+      } as any;
+      const audioStore = createTestAudioStore();
+      const startPlayer = vi
+        .spyOn(audioStore, "startPlayer")
+        .mockResolvedValue({} as any);
+      const bridge = new ObsidianBridgeImpl(
+        mockApp,
+        audioStore,
+        await createTestSettingsStore(),
+      );
+      bridge.playSelection();
+      expect(startPlayer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text: "On screen.\n\nLast.",
+          start: source.indexOf("On screen."),
+          end: source.length,
+        }),
+      );
+
+      // dragged upward from the last paragraph
+      document
+        .getSelection()
+        ?.setBaseAndExtent(sections[2].el, 1, sections[1].el, 0);
+      bridge.playSelection();
+      expect(startPlayer).toHaveBeenLastCalledWith(
+        expect.objectContaining({ text: "On screen.\n\nLast" }),
+      );
+
+      // drawn by Obsidian, so it isn't in the source
+      for (const text of ["Not in the source", "=>"]) {
+        sections[1].el.textContent = text;
+        document.getSelection()?.selectAllChildren(sections[1].el);
+        bridge.playSelection();
+      }
+      expect(startPlayer).toHaveBeenCalledTimes(2);
+      containerEl.remove();
+    });
+
     describe("hasOtherTextInFocus", () => {
       function noteView(path: string) {
         const text = `Text of ${path}.`;
