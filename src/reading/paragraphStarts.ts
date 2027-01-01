@@ -1,33 +1,10 @@
+import { codeAndComments } from "./codeAndComments";
 import { isSpeakable, NEW_BLOCK } from "./visibleText";
 
 const RULE = /^[\s>]*([-*_])(?:\s*\1){2,}\s*$/;
 const BLANK_OR_HEADING = /^[\s>]*(?:$|#{1,6}\s)/;
 const QUOTED = /^\s*>/;
 const PROPERTIES = /^---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?:\r?\n|$)/;
-
-/**
- * Code and comments, found the way open-tts finds them, plus HTML comments. In
- * one pass, so that whichever starts first wins: escapes and link targets,
- * fenced blocks, inline code, unpaired backticks, comments.
- */
-const CODE_OR_COMMENT =
-  /\\.|\]\((?:[^()\s]|\([^()\s]*\))*|(?<fence>^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?<mark>`{3,}(?=[^`\n]*$)|~{3,}).*(?:[\r\n][\s\S]*?(?:^[ \t>]*\k<mark>[`~]*[ \t]*$|(?![\s\S]))|(?![\s\S])))|(?<span>(?<ticks>`+)(?!\n[ \t]*\r?\n)[^`](?:(?:(?!\n[ \t]*\r?\n)[\s\S])*?[^`])?\k<ticks>(?!`))|`+|(?<comment>%%[\s\S]*?(?:%%|(?![\s\S]))|<!--[\s\S]*?(?:-->|(?![\s\S])))/gm;
-
-interface Range {
-  from: number;
-  to: number;
-  isBlock: boolean;
-}
-
-function codeAndComments(source: string, bodyStart: number): Range[] {
-  return [...source.slice(bodyStart).matchAll(CODE_OR_COMMENT)]
-    .filter(({ groups }) => groups?.fence || groups?.span || groups?.comment)
-    .map((match) => ({
-      from: bodyStart + (match.index ?? 0),
-      to: bodyStart + (match.index ?? 0) + match[0].length,
-      isBlock: !match.groups?.span,
-    }));
-}
 
 /**
  * Offsets of the lines in a note that playback can start from: the first line
@@ -38,11 +15,12 @@ function codeAndComments(source: string, bodyStart: number): Range[] {
 export function paragraphStarts(source: string): Set<number> {
   const starts = new Set<number>();
   const bodyStart = PROPERTIES.exec(source)?.[0].length ?? 0;
-  const ranges = codeAndComments(source, bodyStart);
+  const body = source.slice(bodyStart);
+  const ranges = codeAndComments(body);
   let previous: string | null = null;
-  let offset = bodyStart;
+  let offset = 0;
   let next = 0;
-  for (const line of source.slice(bodyStart).split("\n")) {
+  for (const line of body.split("\n")) {
     const from = offset;
     offset += line.length + 1;
     while (next < ranges.length && ranges[next].to <= from) {
@@ -50,22 +28,35 @@ export function paragraphStarts(source: string): Set<number> {
     }
     const range = ranges[next];
     if (range && range.from < from) {
-      previous = range.isBlock ? null : line;
+      previous = range.kind === "span" ? line : null;
       continue;
     }
-    const opensBlock =
-      !!range?.isBlock && range.from < offset && range.to >= offset;
+    const opened = range && range.from < offset ? range : undefined;
+    const opensFence = opened?.kind === "fence";
+    const opensComment = opened?.kind === "comment" && opened.to >= offset;
+    const outsideComment =
+      opened?.kind === "comment" || opened?.kind === "html"
+        ? line.slice(0, opened.from - from) + line.slice(opened.to - from)
+        : line;
+    // the speech engine doesn't know HTML comments, so it would read one aloud
+    const shown = opened?.kind === "html" ? outsideComment : line;
     const isStart =
       previous === null ||
       BLANK_OR_HEADING.test(previous) ||
       RULE.test(previous) ||
       NEW_BLOCK.test(line) ||
       (QUOTED.test(line) && !QUOTED.test(previous)) ||
-      (opensBlock && range.from === from);
-    if (isStart && !RULE.test(line) && (isSpeakable(line) || opensBlock)) {
-      starts.add(from);
+      opensFence ||
+      (opensComment && opened.from === from);
+    if (
+      isStart &&
+      !RULE.test(line) &&
+      (isSpeakable(shown) || opensFence || opensComment)
+    ) {
+      starts.add(bodyStart + from);
     }
-    previous = line;
+    // a comment on its own line separates paragraphs
+    previous = isSpeakable(line) && !isSpeakable(outsideComment) ? null : line;
   }
   return starts;
 }

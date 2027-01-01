@@ -1,3 +1,5 @@
+import { codeAndComments } from "./codeAndComments";
+
 const TEXT_BLOCKS =
   "p, li, h1, h2, h3, h4, h5, h6, tr, dt, dd, pre, .callout-title";
 
@@ -105,8 +107,12 @@ function sourceOffsetOf(
     const embeds = Array.from(root.querySelectorAll(".internal-embed")).filter(
       (el) => !el.parentElement?.closest(".internal-embed"),
     );
-    const link = [...source.matchAll(/!\[\[/g)][embeds.indexOf(embed)];
-    return link ? source.lastIndexOf("\n", link.index) + 1 : 0;
+    const hidden = codeAndComments(source);
+    const links = [...source.matchAll(/!\[\[/g)]
+      .map(({ index }) => index ?? 0)
+      .filter((at) => !hidden.some(({ from, to }) => from <= at && at < to));
+    const link = links[embeds.indexOf(embed)];
+    return link === undefined ? 0 : source.lastIndexOf("\n", link) + 1;
   }
 
   const blocks = new Map<Element, string>();
@@ -124,16 +130,15 @@ function sourceOffsetOf(
     copiesBefore += blockText === text ? 1 : 0;
   }
   const offset = lineOffsetOf(text, source, copiesBefore);
-  return wanted.closest("pre") ? fenceBefore(offset, source) : offset;
+  return wanted.closest("pre") ? fenceAround(offset, source) : offset;
 }
 
 /** Offset of the mark that opens a code block, so its text still reads as code */
-function fenceBefore(offset: number, source: string): number {
-  const fences = [...source.matchAll(/^[ \t>]*(?:`{3,}|~{3,}).*$/gm)];
-  const before = fences
-    .map(({ index }) => index ?? 0)
-    .filter((at) => at <= offset);
-  return before.pop() ?? offset;
+function fenceAround(offset: number, source: string): number {
+  const fence = codeAndComments(source).find(
+    ({ kind, from, to }) => kind === "fence" && from <= offset && offset < to,
+  );
+  return fence?.from ?? offset;
 }
 
 /**

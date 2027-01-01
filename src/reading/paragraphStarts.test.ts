@@ -61,6 +61,17 @@ describe("paragraphStarts", () => {
       starts: ["Text", "More"],
     },
     {
+      name: "all of an HTML comment, which would be read aloud",
+      source: "One\n\n<!-- secret\n![[Private]]\n-->\n\n<!-- b -->\n\nAfter",
+      starts: ["One", "After"],
+    },
+    {
+      name: "only the comment when text follows it directly",
+      source:
+        "One\n\n<!-- draft -->\nTwo\n\n%% note %%\nThree\n\n<!-- c --> Four",
+      starts: ["One", "Two", "%% note %%", "Three", "<!-- c --> Four"],
+    },
+    {
       name: "nothing in embedded notes",
       source: "Intro\n\n![[Note]]",
       starts: ["Intro", "![[Note]]"],

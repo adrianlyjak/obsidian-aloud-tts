@@ -121,6 +121,18 @@ describe("visibleTextOffset", () => {
       line: "> ```js",
     },
     {
+      name: "a code block that a list item opens",
+      source: "- ```md\n  Hello\n  ![[Sample]]\n  ```",
+      html: `<ul><li><pre data-y="10"><code>Hello\n![[Sample]]</code></pre></li></ul>`,
+      line: "- ```md",
+    },
+    {
+      name: "an embed after one in a comment",
+      source: "%%\n![[Private]]\n%%\n![[Public]]",
+      html: `<div class="internal-embed"><p data-y="10">Hello</p></div>`,
+      line: "![[Public]]",
+    },
+    {
       name: "text after a comment that isn't shown",
       source: "%%\nsecret\n%%\nAfter",
       html: `<p data-y="10">After</p>`,
