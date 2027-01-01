@@ -649,7 +649,8 @@ details[open] .tts-error-details {
 .tts-menu-speed input[type="range"].tts-menu-slider::-webkit-slider-thumb {
   top: 0;
   width: var(--slider-thumb-width, 18px);
-  height: var(--slider-thumb-height, 18px);
+  /* Android's 44px thumb is as tall as the menu row and runs into the divider */
+  height: min(var(--slider-thumb-height, 18px), 28px);
   margin: 0;
   border-width: var(--slider-thumb-border-width, 0);
 }
