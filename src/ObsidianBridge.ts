@@ -16,10 +16,14 @@ import {
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IsPlaying } from "./components/ObsidianIsPlaying";
-import { AudioStore } from "open-tts";
-import { hashString } from "open-tts";
-import { TTSPluginSettingsStore } from "open-tts";
+import {
+  AudioStore,
+  expandEmbeds,
+  hashString,
+  TTSPluginSettingsStore,
+} from "open-tts";
 import { TTSEditorBridge } from "open-tts/ui";
+import { readEmbed } from "./util/readEmbed";
 
 export interface ObsidianBridgeSpecifics {
   activeObsidianEditor: Editor | undefined;
@@ -359,6 +363,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   };
 
   destroy: () => void = () => {
+    this._playRequestId += 1;
     this.app.workspace?.off("active-leaf-change", this._setFocusedEditor);
     this.app.workspace?.off("layout-change", this._onLayoutChange);
     this.app.workspace?.off("file-open", this._onFileOpen);
@@ -387,6 +392,7 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
       new Notice("No text selected to speak");
       return;
     }
+    this._playRequestId += 1;
     this.isDetachedAudio = true;
     void this.audio
       .startPlayer({
@@ -518,6 +524,8 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
     this.audio.activeText?.onTextChanged(position, type, text);
   }
 
+  private _playRequestId = 0;
+
   triggerSelection(
     file: TFile | null,
     editor: Editor,
@@ -542,14 +550,35 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
 
     const selection = editor.getRange(from, to);
     if (selection) {
+      const requestId = ++this._playRequestId;
+      const sourcePath = file?.path ?? "";
       try {
-        player
-          .startPlayer({
-            text: selection,
-            filename:
-              [file?.path, file?.name].filter((x) => x).join("/") || "Untitled",
-            start,
-            end: start + selection.length,
+        expandEmbeds(
+          selection,
+          (link, fromPath) =>
+            readEmbed(this.app, link, fromPath ?? sourcePath).catch((ex) => {
+              console.error("Couldn't read embedded note", ex);
+              return null;
+            }),
+          sourcePath || undefined,
+        )
+          .catch((ex) => {
+            console.error("Couldn't read embedded notes", ex);
+            return [];
+          })
+          .then((embeds) => {
+            if (requestId !== this._playRequestId) {
+              return;
+            }
+            return player.startPlayer({
+              text: selection,
+              filename:
+                [file?.path, file?.name].filter((x) => x).join("/") ||
+                "Untitled",
+              start,
+              end: start + selection.length,
+              embeds,
+            });
           })
           .catch((ex) => {
             console.error("Couldn't start player!", ex);
