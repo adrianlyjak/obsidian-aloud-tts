@@ -6,41 +6,42 @@ const NOT_NOTE_TEXT =
   ".embed-title, .markdown-embed-link, .metadata-container, .frontmatter-container, button, .copy-code-button, .collapse-indicator";
 
 /** A character of rendered text and where it sits in the DOM */
-export interface CharPosition {
+interface CharPosition {
   node: Text;
   offset: number;
 }
 
 /**
- * The root's note text, keeping only the characters `keep` maps to a non-empty
- * string, plus each kept character's DOM position. Callers drop whitespace
- * because rendered HTML and the spoken text break lines differently (block
- * elements have no space between them). With `within`, only characters inside
- * that range are indexed.
+ * Marks the spoken text keeps but rendered text doesn't have: a list item's
+ * bullet, number, or checkbox, and a callout's type.
  */
-export function indexText(
-  root: Node,
-  keep: (char: string) => string,
-  within?: Range,
-): { text: string; positions: CharPosition[] } {
-  const document = root.ownerDocument ?? (root as Document);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) =>
-      node.parentElement?.closest(NOT_NOTE_TEXT)
-        ? NodeFilter.FILTER_REJECT
-        : NodeFilter.FILTER_ACCEPT,
-  });
+const LINE_MARKS =
+  /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[.\][ \t]+)?)?(?:\[![^\]\n]+\][-+]?)?/gm;
+
+/**
+ * The note text in the nodes that `within` touches, without whitespace, because
+ * rendered HTML and the spoken text break lines differently (block elements
+ * have no space between them).
+ */
+function indexText(within: Range): { text: string; positions: CharPosition[] } {
+  const walker = within.startContainer.ownerDocument!.createTreeWalker(
+    within.commonAncestorContainer,
+    NodeFilter.SHOW_TEXT,
+    {
+      acceptNode: (node) =>
+        !within.intersectsNode(node) ||
+        node.parentElement?.closest(NOT_NOTE_TEXT)
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    },
+  );
   let text = "";
   const positions: CharPosition[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const value = (node as Text).data;
     for (let offset = 0; offset < value.length; offset++) {
-      if (within && within.comparePoint(node, offset) !== 0) {
-        continue;
-      }
-      const kept = keep(value[offset]);
-      for (const char of kept) {
-        text += char;
+      if (!/\s/.test(value[offset])) {
+        text += value[offset];
         positions.push({ node: node as Text, offset });
       }
     }
@@ -48,47 +49,38 @@ export function indexText(
   return { text, positions };
 }
 
-const withoutWhitespace = (char: string): string =>
-  /\s/.test(char) ? "" : char;
-
-/** A range from the first to the last of the given character positions */
-export function rangeBetween(first: CharPosition, last: CharPosition): Range {
-  const range = first.node.ownerDocument.createRange();
-  range.setStart(first.node, first.offset);
-  range.setEnd(last.node, last.offset + 1);
-  return range;
-}
-
-export interface FindTextRangeOptions {
-  /** Only match text that starts after this range, e.g. the previous sentence */
-  after?: Range | null;
-}
-
 /**
- * Finds where `spoken` appears in the root's rendered text, ignoring
- * whitespace. Returns null when it can't be found.
+ * Finds where `spoken` appears in the rendered text of `within`, ignoring
+ * whitespace and, if needed, marks that start a line. Prefers a copy that
+ * starts after the range `after`, e.g. the previous sentence. Returns null when
+ * it can't be found.
  */
 export function findTextRange(
-  root: Element,
+  within: Range,
   spoken: string,
-  { after }: FindTextRangeOptions = {},
+  after?: Range,
 ): Range | null {
-  const needle = spoken.replace(/\s+/g, "");
-  if (!needle) {
-    return null;
-  }
-  const { text, positions } = indexText(root, withoutWhitespace);
-  const startAt = after
+  const { text, positions } = indexText(within);
+  const next = after
     ? positions.findIndex(
         ({ node, offset }) => after.comparePoint(node, offset) > 0,
       )
     : 0;
-  if (startAt < 0) {
-    return null;
+  for (const candidate of [spoken, spoken.replace(LINE_MARKS, "")]) {
+    const needle = candidate.replace(/\s+/g, "");
+    if (!needle) {
+      continue;
+    }
+    const later = next < 0 ? -1 : text.indexOf(needle, next);
+    const index = later < 0 ? text.indexOf(needle) : later;
+    if (index >= 0) {
+      const first = positions[index];
+      const last = positions[index + needle.length - 1];
+      const range = first.node.ownerDocument.createRange();
+      range.setStart(first.node, first.offset);
+      range.setEnd(last.node, last.offset + 1);
+      return range;
+    }
   }
-  const index = text.indexOf(needle, startAt);
-  if (index < 0) {
-    return null;
-  }
-  return rangeBetween(positions[index], positions[index + needle.length - 1]);
+  return null;
 }

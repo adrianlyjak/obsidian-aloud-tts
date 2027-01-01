@@ -8,6 +8,8 @@ const isWordChar = (char: string): boolean => /[\p{L}\p{N}]/u.test(char);
 const UNRENDERED_SOURCE =
   /\[\[[^\]|]*\||\]\([^)]*\)|%%[\s\S]*?(?:%%|(?![\s\S]))|\^[A-Za-z0-9-]+$/gm;
 
+const LINK = /\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)/g;
+
 function hiddenOffsets(source: string): Set<number> {
   const hidden = new Set<number>();
   for (const match of source.matchAll(UNRENDERED_SOURCE)) {
@@ -22,7 +24,7 @@ function hiddenOffsets(source: string): Set<number> {
  * Finds the source span of text selected in rendered markdown, searching from
  * `from` (e.g. the start of the section holding the selection). Only letters
  * and digits are compared, since the rendered text has lost formatting marks
- * and link targets. Returns null when the text isn't found.
+ * and link targets. A link that's partly selected is included whole. Returns null when the text isn't found.
  */
 export function locateInSource(
   source: string,
@@ -49,8 +51,16 @@ export function locateInSource(
   if (index < 0) {
     return null;
   }
-  return {
-    start: offsets[index],
-    end: offsets[index + needle.length - 1] + 1,
-  };
+  let start = offsets[index];
+  let end = offsets[index + needle.length - 1] + 1;
+  // part of a link isn't recognized as one, so its target would be read too
+  for (const link of source.matchAll(LINK)) {
+    const from = link.index ?? 0;
+    const to = from + link[0].length;
+    if (from < end && to > start) {
+      start = Math.min(start, from);
+      end = Math.max(end, to);
+    }
+  }
+  return { start, end };
 }

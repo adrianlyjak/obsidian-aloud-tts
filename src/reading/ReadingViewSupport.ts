@@ -24,7 +24,7 @@ export class ReadingViewSupport {
   private players = new Map<MarkdownView, MountedPlayer>();
   private highlighter: SentenceHighlighter;
   private stopHighlighting: () => void;
-  /** bumped on layout and leaf changes so players re-check whether to show */
+  /** bumped on layout, leaf, and file changes so players re-check whether to show */
   private layoutVersion = mobx.observable.box(0);
 
   constructor(
@@ -47,6 +47,7 @@ export class ReadingViewSupport {
     });
     this.app.workspace.on("layout-change", this.onLayoutChange);
     this.app.workspace.on("active-leaf-change", this.onLayoutChange);
+    this.app.workspace.on("file-open", this.onLayoutChange);
     this.onLayoutChange();
   }
 
@@ -54,6 +55,7 @@ export class ReadingViewSupport {
     this.stopHighlighting();
     this.app.workspace.off("layout-change", this.onLayoutChange);
     this.app.workspace.off("active-leaf-change", this.onLayoutChange);
+    this.app.workspace.off("file-open", this.onLayoutChange);
     this.highlighter.clear();
     for (const { container, root } of this.players.values()) {
       root.unmount();
@@ -69,8 +71,11 @@ export class ReadingViewSupport {
 
   /** Whether the playing text came from this view's note */
   private isPlayingFrom(view: MarkdownView): boolean {
-    const filename = this.player.activeText?.audio.filename;
-    return !!filename && !!view.file && filename.startsWith(view.file.path);
+    const { file } = view;
+    return (
+      !!file &&
+      this.player.activeText?.audio.filename === `${file.path}/${file.name}`
+    );
   }
 
   private onLayoutChange = (): void => {

@@ -340,7 +340,7 @@ describe("ObsidianBridge", () => {
       expect(destroy).toHaveBeenCalled();
     });
 
-    it("plays a note in reading view from the paragraph on screen", async () => {
+    it("plays the selection in reading view, or else from the paragraph on screen", async () => {
       const source = "Scrolled past.\n\nOn screen.\n\nLast.";
       const containerEl = document.createElement("div");
       const section = (text: string, top: number) => {
@@ -394,6 +394,21 @@ describe("ObsidianBridge", () => {
           end: source.length,
         }),
       );
+
+      // dragged upward from the last paragraph
+      document
+        .getSelection()
+        ?.setBaseAndExtent(sections[2].el, 1, sections[1].el, 0);
+      bridge.playSelection();
+      expect(startPlayer).toHaveBeenLastCalledWith(
+        expect.objectContaining({ text: "On screen.\n\nLast" }),
+      );
+
+      // drawn by Obsidian, so it isn't in the source
+      sections[1].el.textContent = "Not in the source";
+      document.getSelection()?.selectAllChildren(sections[1].el);
+      bridge.playSelection();
+      expect(startPlayer).toHaveBeenCalledTimes(2);
       containerEl.remove();
     });
 

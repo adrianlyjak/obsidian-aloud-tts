@@ -1,6 +1,5 @@
 import { MarkdownView } from "obsidian";
 import { AudioTextChunk } from "open-tts";
-import { locateInSource } from "./locateInSource";
 import {
   isSpeakable,
   startingTextOffset,
@@ -33,6 +32,12 @@ function preview(view: MarkdownView): PreviewInternals {
   return view.previewMode;
 }
 
+/** The scrolling note, without Aloud's own toolbar above it */
+export function noteElement(view: MarkdownView): Element {
+  const { containerEl } = preview(view);
+  return containerEl.querySelector(".markdown-preview-view") ?? containerEl;
+}
+
 /** Sections that come from the note's text (not the title or properties UI) */
 function noteSections(view: MarkdownView): Section[] {
   return (preview(view).renderer?.sections ?? []).filter(
@@ -60,18 +65,24 @@ const isDrawn = (section: Section): boolean =>
   section.rendered && section.el.isConnected;
 
 /**
- * The element showing a chunk in Reading View: its section, or the whole note
- * when it spans several. Null while its section isn't drawn.
+ * A range over the sections showing a chunk in Reading View, or null while the
+ * first of them isn't drawn
  */
-export function findReadingRoot(
+export function findReadingRange(
   view: MarkdownView,
   chunk: AudioTextChunk,
-): Element | null {
-  const [first, ...rest] = sectionsOf(view, chunk);
-  if (!first || !isDrawn(first)) {
+): Range | null {
+  const sections = sectionsOf(view, chunk);
+  if (!sections.length || !isDrawn(sections[0])) {
     return null;
   }
-  return rest.length ? (preview(view).renderer?.sizerEl ?? first.el) : first.el;
+  const range = sections[0].el.ownerDocument.createRange();
+  range.selectNodeContents(sections[0].el);
+  const last = sections.filter(isDrawn).pop();
+  if (last && last !== sections[0]) {
+    range.setEnd(last.el, last.el.childNodes.length);
+  }
+  return range;
 }
 
 /** Scrolls to the chunk's section if it's too far off screen to be drawn */
@@ -90,10 +101,7 @@ export function renderSectionOf(
  * or else of the first text that's at least partly on screen
  */
 export function firstVisibleOffset(view: MarkdownView): number {
-  const { containerEl } = preview(view);
-  // the container also holds Aloud's own toolbar, above the note
-  const noteEl =
-    containerEl.querySelector(".markdown-preview-view") ?? containerEl;
+  const noteEl = noteElement(view);
   const top = visibleTop(view.containerEl, noteEl);
   const limit = startLimit(top, noteEl);
   const sections = noteSections(view);
@@ -135,28 +143,24 @@ export function firstVisibleOffset(view: MarkdownView): number {
   return (next ?? sections[sections.length - 1])?.start.offset ?? 0;
 }
 
-/** The source span of the text selected in Reading View, if any */
-export function selectedSourceRange(
+/**
+ * The text selected in Reading View, if any, and the source offset of the
+ * section it starts in
+ */
+export function selectedText(
   view: MarkdownView,
-  source: string,
-): { start: number; end: number } | null {
+): { text: string; from: number } | null {
   const container = preview(view).containerEl;
   const selection = container.ownerDocument.getSelection();
-  if (
-    !selection ||
-    selection.isCollapsed ||
-    !selection.anchorNode ||
-    !container.contains(selection.anchorNode)
-  ) {
+  const text = selection?.toString() ?? "";
+  if (!selection?.rangeCount || !isSpeakable(text)) {
     return null;
   }
-  const anchor = selection.anchorNode;
-  const section = noteSections(view).find((candidate) =>
-    candidate.el.contains(anchor),
-  );
-  return locateInSource(
-    source,
-    selection.toString(),
-    section?.start.offset ?? 0,
-  );
+  // not the anchor, which is the end of a selection dragged upward
+  const first = selection.getRangeAt(0).startContainer;
+  if (!container.contains(first)) {
+    return null;
+  }
+  const section = noteSections(view).find(({ el }) => el.contains(first));
+  return { text, from: section?.start.offset ?? 0 };
 }

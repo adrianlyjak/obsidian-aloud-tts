@@ -2,11 +2,22 @@ import { MarkdownView } from "obsidian";
 import { AudioStore, AudioTextChunk } from "open-tts";
 import { findTextRange } from "./findTextRange";
 import { HighlightPainter, highlightPainterFor } from "./highlightRegistry";
-import { findReadingRoot, renderSectionOf } from "./readingSections";
+import {
+  findReadingRange,
+  noteElement,
+  renderSectionOf,
+} from "./readingSections";
 import { scrollRangeIntoView } from "./scrollRangeIntoView";
 
 /** CSS Highlight API registry name, styled with ::highlight() in styles.css */
 export const SENTENCE_HIGHLIGHT = "tts-reading-sentence";
+
+interface Match {
+  chunk: AudioTextChunk;
+  sentence: Range;
+  /** differs from the range's text once the match has been redrawn */
+  text: string;
+}
 
 /**
  * Highlights the sentence being spoken in Reading View, where editor
@@ -14,11 +25,7 @@ export const SENTENCE_HIGHLIGHT = "tts-reading-sentence";
  */
 export class SentenceHighlighter {
   private chunk: AudioTextChunk | null = null;
-  private previous: {
-    root: Element;
-    chunk: AudioTextChunk;
-    sentence: Range;
-  } | null = null;
+  private previous: Match | null = null;
   /** paints in the window showing the note; null when nothing is painted */
   private painter: HighlightPainter | null = null;
   private needsScroll = false;
@@ -38,14 +45,16 @@ export class SentenceHighlighter {
     if (this.view !== view) {
       this.clear();
       this.view = view;
-      this.sections.observe(view.previewMode.containerEl, {
+      this.sections.observe(noteElement(view), {
         childList: true,
         subtree: true,
       });
     }
     const autoScroll = this.player.autoScrollEnabled;
-    if (this.chunk !== chunk || (autoScroll && !this.wasAutoScrolling)) {
-      this.needsScroll = autoScroll;
+    if (!autoScroll) {
+      this.needsScroll = false;
+    } else if (this.chunk !== chunk || !this.wasAutoScrolling) {
+      this.needsScroll = true;
     }
     this.wasAutoScrolling = autoScroll;
     this.chunk = chunk;
@@ -70,18 +79,18 @@ export class SentenceHighlighter {
   }
 
   private paint(): void {
-    const root =
-      this.view && this.chunk ? findReadingRoot(this.view, this.chunk) : null;
-    const painter = root && highlightPainterFor(root);
+    const within =
+      this.view && this.chunk ? findReadingRange(this.view, this.chunk) : null;
+    const painter = within && highlightPainterFor(within.startContainer);
     if (this.painter?.window !== painter?.window) {
       this.unpaint(); // e.g. the note moved to a pop-out window
     }
-    if (!root || !painter || !this.chunk) {
+    if (!within || !this.chunk) {
       return;
     }
+    const sentence = this.findSentence(within, this.chunk);
     this.painter = painter;
-    const sentence = this.findSentence(root, this.chunk);
-    painter.set(SENTENCE_HIGHLIGHT, sentence ?? wholeRoot(root));
+    painter?.set(SENTENCE_HIGHLIGHT, sentence ?? within);
     if (!this.needsScroll) {
       return;
     }
@@ -90,28 +99,31 @@ export class SentenceHighlighter {
       scrollRangeIntoView(sentence);
     } else {
       // where the sentence is isn't known, so move no more than needed
-      root.scrollIntoView({ block: "nearest" });
+      const { startContainer } = within;
+      (startContainer as Element).scrollIntoView({ block: "nearest" });
     }
   }
 
   /** Prefers the copy after the last sentence, as a note can repeat itself */
-  private findSentence(root: Element, chunk: AudioTextChunk): Range | null {
-    const last = this.previous?.root === root ? this.previous : null;
-    if (last?.chunk === chunk && root.contains(last.sentence.startContainer)) {
+  private findSentence(within: Range, chunk: AudioTextChunk): Range | null {
+    const last = this.previous;
+    const isSameChunk = last?.chunk === chunk;
+    if (isSameChunk && last.sentence.toString() === last.text) {
       return last.sentence;
     }
-    const sentence =
-      findTextRange(root, chunk.text, { after: last?.sentence }) ??
-      findTextRange(root, chunk.text);
+    const isAfterLast =
+      !!last &&
+      last.chunk.start < chunk.start &&
+      last.sentence.startContainer.ownerDocument ===
+        within.startContainer.ownerDocument;
+    const sentence = findTextRange(
+      within,
+      chunk.text,
+      isAfterLast ? last.sentence : undefined,
+    );
     if (sentence) {
-      this.previous = { root, chunk, sentence };
+      this.previous = { chunk, sentence, text: sentence.toString() };
     }
     return sentence;
   }
-}
-
-function wholeRoot(root: Element): Range {
-  const range = root.ownerDocument.createRange();
-  range.selectNodeContents(root);
-  return range;
 }

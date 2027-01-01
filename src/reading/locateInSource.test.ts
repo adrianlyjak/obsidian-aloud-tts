@@ -7,7 +7,7 @@ describe("locateInSource", () => {
       "# Title\n\nRead the **bold** claim in [[Zettels should be atomic|linked note]] now.";
     const found = locateInSource(source, "bold claim in linked note", 0);
     expect(found && source.slice(found.start, found.end)).toEqual(
-      "bold** claim in [[Zettels should be atomic|linked note",
+      "bold** claim in [[Zettels should be atomic|linked note]]",
     );
   });
 

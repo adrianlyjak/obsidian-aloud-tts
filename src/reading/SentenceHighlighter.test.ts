@@ -73,13 +73,36 @@ describe("SentenceHighlighter", () => {
     expect(highlighted()).toBeUndefined();
   });
 
-  it("moves on to the second copy of a repeated sentence", () => {
+  it("follows a repeated sentence forward and back", () => {
     const { view, draw, chunk } = note("Again. Again.");
     draw(0);
-    highlighter.show(view, chunk(0, "Again."));
+    const first = chunk(0, "Again.");
+    const second = chunk(0, "Again.");
+    second.start += "Again. ".length;
+    second.end += "Again. ".length;
+    highlighter.show(view, first);
     highlighter.show(view, null); // the next one is loading
-    highlighter.show(view, chunk(0, "Again."));
+    highlighter.show(view, second);
     expect(highlighted()?.startOffset).toBe("Again. ".length);
+    highlighter.show(view, first);
+    expect(highlighted()?.startOffset).toBe(0);
+  });
+
+  it("marks only the sections being read when the text can't be found", () => {
+    const { view, draw, chunk } = note("Before.", "x^2", "After.");
+    [0, 1, 2].forEach(draw);
+    const spoken = chunk(1);
+    spoken.text = "x to the 2";
+    highlighter.show(view, spoken);
+    expect(highlighted()?.toString()).toBe("x^2");
+  });
+
+  it("highlights the sentence again when its section is redrawn", async () => {
+    const { view, draw, chunk, elements } = note("One.", "Two.");
+    [0, 1].forEach(draw);
+    highlighter.show(view, chunk(1));
+    elements[1].replaceChildren("Two.");
+    await vi.waitFor(() => expect(highlighted()?.toString()).toBe("Two."));
   });
 
   it("scrolls to a sentence too far away to be drawn, then highlights it", async () => {
@@ -90,6 +113,16 @@ describe("SentenceHighlighter", () => {
     expect(applyScroll).toHaveBeenCalledWith(1);
     draw(1);
     await vi.waitFor(() => expect(highlighted()?.toString()).toBe("Two."));
+  });
+
+  it("cancels a scroll that's still waiting when autoscroll is turned off", () => {
+    player.autoScrollEnabled = true;
+    const { view, chunk } = note("One.", "Two.");
+    const spoken = chunk(1);
+    highlighter.show(view, spoken);
+    player.autoScrollEnabled = false;
+    highlighter.show(view, spoken);
+    expect(applyScroll).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the page where it is when autoscroll is off", () => {

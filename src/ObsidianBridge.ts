@@ -16,10 +16,11 @@ import {
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IsPlaying } from "./components/ObsidianIsPlaying";
+import { locateInSource } from "./reading/locateInSource";
 import {
   firstVisibleOffset,
   isReadingView,
-  selectedSourceRange,
+  selectedText,
 } from "./reading/readingSections";
 import { AudioStore } from "open-tts";
 import { hashString } from "open-tts";
@@ -576,7 +577,13 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
   private triggerReadingSelection(view: MarkdownView) {
     this._setActiveEditor();
     const source = view.data;
-    const selected = selectedSourceRange(view, source);
+    const selection = selectedText(view);
+    const selected =
+      selection && locateInSource(source, selection.text, selection.from);
+    if (selection && !selected) {
+      new Notice("Couldn't find the selected text in this note");
+      return;
+    }
     const start = selected?.start ?? firstVisibleOffset(view);
     const end = selected?.end ?? source.length;
     const text = source.slice(start, end);
