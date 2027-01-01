@@ -10,7 +10,15 @@ const LINE_MARKERS =
   /^(?:\s|>|(?:[-*+]|\d+[.)])\s(?:\[[^\]]\]\s)?|\[![^\]]*\][+-]?)+/;
 
 /** Lines that can't continue the paragraph above: blanks, items, headings, rows */
-const NEW_BLOCK = /^[\s>]*(?:$|[-*+]\s|\d+[.)]\s|#|\|)/;
+export const NEW_BLOCK = /^[\s>]*(?:$|[-*+]\s|\d+[.)]\s|#|\|)/;
+
+const IMAGES =
+  /!\[[^\]\n]*\]\([^)\n]*\)|!\[\[[^\]|#\n]*\.(?:png|jpe?g|gif|webp|avif|svg|bmp|mp[34]|webm|ogg|wav|m4a|mov|pdf)(?:[|#][^\]\n]*)?\]\]/gi;
+
+/** Whether markdown has words to read, unlike a rule or an image on its own */
+export function isSpeakable(source: string): boolean {
+  return /[\p{L}\p{N}]/u.test(source.replace(IMAGES, ""));
+}
 
 /**
  * Where a view's readable area starts on screen. Phones draw the status bar and
@@ -115,7 +123,17 @@ function sourceOffsetOf(
     }
     copiesBefore += blockText === text ? 1 : 0;
   }
-  return lineOffsetOf(text, source, copiesBefore);
+  const offset = lineOffsetOf(text, source, copiesBefore);
+  return wanted.closest("pre") ? fenceBefore(offset, source) : offset;
+}
+
+/** Offset of the mark that opens a code block, so its text still reads as code */
+function fenceBefore(offset: number, source: string): number {
+  const fences = [...source.matchAll(/^[ \t>]*(?:`{3,}|~{3,}).*$/gm)];
+  const before = fences
+    .map(({ index }) => index ?? 0)
+    .filter((at) => at <= offset);
+  return before.pop() ?? offset;
 }
 
 /**

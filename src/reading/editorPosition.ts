@@ -1,5 +1,6 @@
 import { Editor } from "obsidian";
 import { BlockInfo, EditorView } from "@codemirror/view";
+import { paragraphStarts } from "./paragraphStarts";
 import {
   startingTextOffset,
   startLimit,
@@ -46,6 +47,7 @@ function firstStartingOffset(
   limit: number,
 ): number | null {
   const { doc } = cm.state;
+  const starts = paragraphStarts(doc.toString());
   let block = cm.lineBlockAtHeight(top + 1 - cm.documentTop);
   while (block.top + cm.documentTop <= limit) {
     const source = doc.sliceString(block.from, block.to);
@@ -55,7 +57,7 @@ function firstStartingOffset(
       if (inWidget !== null) {
         return block.from + inWidget;
       }
-    } else if (/[^\s>]/.test(source)) {
+    } else if (starts.has(block.from)) {
       const textTop =
         cm.coordsAtPos(block.from, 1)?.top ?? block.top + cm.documentTop;
       if (textTop >= top - 1) {

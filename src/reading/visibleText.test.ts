@@ -114,6 +114,19 @@ describe("visibleTextOffset", () => {
       line: "> $x^2$ is even.",
     },
     {
+      name: "a code block from its opening mark",
+      source: "> First.\n>\n> ```js\n> a = 1\n>\n> b = 2\n> ```",
+      html: `<p data-y="-90">First.</p>
+        <pre data-y="10"><code>a = 1\n\nb = 2</code></pre>`,
+      line: "> ```js",
+    },
+    {
+      name: "text after a comment that isn't shown",
+      source: "%%\nsecret\n%%\nAfter",
+      html: `<p data-y="10">After</p>`,
+      line: "After",
+    },
+    {
       name: "nothing when all the text is above the top",
       source: "Gone",
       html: `<p data-y="-90">Gone</p>`,
