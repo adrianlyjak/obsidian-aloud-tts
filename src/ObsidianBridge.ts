@@ -16,6 +16,11 @@ import {
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IsPlaying } from "./components/ObsidianIsPlaying";
+import {
+  firstVisibleOffset,
+  isReadingView,
+  selectedSourceRange,
+} from "./reading/readingSections";
 import { AudioStore } from "open-tts";
 import { hashString } from "open-tts";
 import { TTSPluginSettingsStore } from "open-tts";
@@ -412,7 +417,9 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
     }
 
     const focused = this.focusedEditorView;
-    if (focused?.editor) {
+    if (focused && isReadingView(focused)) {
+      this.triggerReadingSelection(focused);
+    } else if (focused?.editor) {
       this.triggerSelection(focused.file, focused.editor);
     } else {
       new Notice("Focus a file or select some text first to play");
@@ -560,6 +567,35 @@ export class ObsidianBridgeImpl implements ObsidianBridge {
     } else {
       new Notice("No text selected to speak");
     }
+  }
+
+  /**
+   * Plays from Reading View: the selected text, or else from the first
+   * paragraph on screen to the end of the note.
+   */
+  private triggerReadingSelection(view: MarkdownView) {
+    this._setActiveEditor();
+    const source = view.data;
+    const selected = selectedSourceRange(view, source);
+    const start = selected?.start ?? firstVisibleOffset(view);
+    const end = selected?.end ?? source.length;
+    const text = source.slice(start, end);
+    if (!text.trim()) {
+      new Notice("No text to speak");
+      return;
+    }
+    this.audio
+      .startPlayer({
+        text,
+        filename:
+          [view.file?.path, view.file?.name].filter((x) => x).join("/") ||
+          "Untitled",
+        start,
+        end,
+      })
+      .catch((ex) => {
+        console.error("Couldn't start player!", ex);
+      });
   }
 
   openSettings(): void {

@@ -340,6 +340,63 @@ describe("ObsidianBridge", () => {
       expect(destroy).toHaveBeenCalled();
     });
 
+    it("plays a note in reading view from the paragraph on screen", async () => {
+      const source = "Scrolled past.\n\nOn screen.\n\nLast.";
+      const containerEl = document.createElement("div");
+      const section = (text: string, top: number) => {
+        const el = containerEl.appendChild(document.createElement("p"));
+        el.textContent = text;
+        el.getBoundingClientRect = () => new DOMRect(0, top, 100, 50);
+        const offset = source.indexOf(text);
+        return {
+          el,
+          start: { line: 0, offset },
+          end: { line: 0, offset: offset + text.length },
+        };
+      };
+      const sections = [
+        section("Scrolled past.", -100),
+        section("On screen.", 10),
+        section("Last.", 70),
+      ];
+      containerEl.getBoundingClientRect = () => new DOMRect(0, 0, 100, 900);
+      document.body.appendChild(containerEl);
+      const view = {
+        data: source,
+        file: { path: "a.md", name: "a.md" },
+        editor: {},
+        containerEl,
+        getMode: () => "preview",
+        previewMode: { containerEl, renderer: { sections } },
+      };
+      const mockApp = {
+        workspace: {
+          on: vi.fn(),
+          off: vi.fn(),
+          getActiveViewOfType: (type: unknown) =>
+            type === MarkdownView ? view : null,
+        },
+      } as any;
+      const audioStore = createTestAudioStore();
+      const startPlayer = vi
+        .spyOn(audioStore, "startPlayer")
+        .mockResolvedValue({} as any);
+      const bridge = new ObsidianBridgeImpl(
+        mockApp,
+        audioStore,
+        await createTestSettingsStore(),
+      );
+      bridge.playSelection();
+      expect(startPlayer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text: "On screen.\n\nLast.",
+          start: source.indexOf("On screen."),
+          end: source.length,
+        }),
+      );
+      containerEl.remove();
+    });
+
     describe("hasOtherTextInFocus", () => {
       function noteView(path: string) {
         const text = `Text of ${path}.`;

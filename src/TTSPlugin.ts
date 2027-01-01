@@ -23,6 +23,7 @@ import { AudioTextContext, TTSModel, TTSModelOptions } from "open-tts";
 import { TTSEditorAction } from "./TTSEditorAction";
 import { DetachedPlayerHost } from "./components/DetachedPlayer";
 import { MobilePlaybackButtonHost } from "./components/MobilePlaybackButton";
+import { ReadingViewSupport } from "./reading/ReadingViewSupport";
 
 // standard lucide.dev icon, but for some reason not working as a ribbon icon without registering it
 // https://lucide.dev/icons/audio-lines
@@ -41,6 +42,7 @@ export default class TTSPlugin extends Plugin {
   mobilePlaybackButton: MobilePlaybackButtonHost | undefined;
   detachedPlayerHost: DetachedPlayerHost | undefined;
   mediaSession: MediaSessionControls | undefined;
+  readingView: ReadingViewSupport | undefined;
   private _playerSyncDisposer: (() => void) | undefined;
 
   get player(): AudioStore {
@@ -267,6 +269,13 @@ export default class TTSPlugin extends Plugin {
     this.registerEditorExtension(
       TTSCodeMirror(this.player, this.settings, this.audio, this.bridge),
     );
+    this.readingView = new ReadingViewSupport(
+      this.app,
+      this.player,
+      this.settings,
+      this.audio,
+      this.bridge,
+    );
 
     // This adds a settings tab so the user can configure various aspects of the plugin
     this.addSettingTab(
@@ -275,6 +284,7 @@ export default class TTSPlugin extends Plugin {
   }
 
   onunload() {
+    this.readingView?.destroy();
     this.detachedPlayerHost?.destroy();
     this.mobilePlaybackButton?.destroy();
     this.mediaSession?.destroy();
